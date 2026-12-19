@@ -80,6 +80,8 @@ vectorized model with substantial setup cost per call may favor a single
 `grid` batch. A pointwise model can benefit more from reducing the number
 of locations. Measure both on your function. The table counts work for one
 curve. Dense level sequences can make most cells relevant.
+For elapsed times across all seven methods, see
+`vignette("timing", package = "isobandf")`.
 
 ```{r locations, echo=FALSE, fig.alt="The grid samples every location. The quadtree and contour walk sample a sparse region around the same circle."}
 par(mfrow = c(1,3), mar = c(.3,.5,2,.5), xaxs = "i", yaxs = "i")

@@ -1,0 +1,270 @@
+---
+title: "Timing the contour methods"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Timing the contour methods}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", dpi = 150,
+                      fig.width = 7, fig.height = 4, out.width = "100%")
+```
+
+How much time does it save to evaluate a function at fewer points?
+A regular grid can send every point to R in one call. A contour walk
+can skip most of those points, but has to call R several times. This
+vignette measures that tradeoff for all seven methods.
+
+We time two tasks on $[-1, 1]^2$ with the same boundaries. The first
+returns **two circles** with squared radii 0.20 and 0.45. The second
+returns **one filled ring** between those circles. Each timing includes
+sampling the function, finding crossings and assembling the final R object.
+Plotting and logging are outside the timed expression.
+
+```{r fields, include=FALSE}
+library(isobandf)
+
+quadratic <- function(x, y) x^2 + y^2
+
+rates <- seq(0.25, 8, length.out = 48)
+kernels <- function(x, y) {
+  r2 <- x^2 + y^2
+  z <- numeric(length(r2))
+  for (rate in rates) z <- z + exp(-rate * r2)
+  1 - z / length(rates)
+}
+```
+
+```{r tasks, include=FALSE}
+lim <- c(-1, 1)
+radii <- sqrt(c(0.20, 0.45))
+methods <- c("grid", "triangles", "quadtree", "trace",
+             "surface_nets", "dual", "project")
+
+make_task <- function(f, input, geometry) {
+  levels <- f(radii, c(0, 0))
+  function(method, track = FALSE) {
+    if (geometry == "lines") {
+      isolines_f(f, lim, lim, levels, method = method, input = input,
+                 n = 129, min_depth = 4, max_depth = 7, track = track)
+    } else {
+      isobands_f(f, lim, lim, levels[1], levels[2], method = method,
+                 input = input, n = 129, min_depth = 4, max_depth = 7,
+                 track = track)
+    }
+  }
+}
+```
+
+```{r measure, include=FALSE}
+measure <- function(task, method) {
+  result <- task(method, track = TRUE)
+  samples <- evaluations(result)
+  rings <- unlist(lapply(result, function(p) {
+    split(sqrt(p$x^2 + p$y^2), p$id)
+  }), recursive = FALSE, use.names = FALSE)
+  rings <- rings[order(vapply(rings, mean, numeric(1)))]
+  stopifnot(length(rings) == 2L, all(lengths(rings) >= 3L),
+            max(abs(rings[[1]] - radii[1])) < 2 / 128,
+            max(abs(rings[[2]] - radii[2])) < 2 / 128)
+
+  b <- bench::mark(
+    task(method), check = FALSE, memory = FALSE, filter_gc = FALSE,
+    min_time = 0.1, min_iterations = 15, max_iterations = 200
+  )
+  ms <- 1000 * as.numeric(b$time[[1]])
+  quartiles <- quantile(ms, c(0.25, 0.75), names = FALSE)
+  data.frame(method, median_ms = 1000 * as.numeric(b$median),
+             q25 = quartiles[1], q75 = quartiles[2], iterations = b$n_itr,
+             locations = nrow(samples), calls = max(samples$batch))
+}
+```
+
+```{r benchmark, include=FALSE}
+compare <- function(geometry) {
+  tasks <- list(
+    Vectorized = make_task(quadratic, "xy", geometry),
+    Kernels = make_task(kernels, "xy", geometry),
+    Scalar = make_task(quadratic, "scalar", geometry)
+  )
+  lapply(tasks, function(task) {
+    do.call(rbind, lapply(methods, function(m) measure(task, m)))
+  })
+}
+
+timings <- list(Circles = compare("lines"), Ring = compare("bands"))
+```
+
+## Elapsed time
+
+The three cases use a vectorized quadratic, a more expensive sum of 48
+kernels and the same quadratic called one point at a time. All three
+produce the same target contours. The methods share a finest cell width
+of $2/128$ and use their default refinements.
+
+The points show median milliseconds per call. The horizontal lines span
+the middle half of the measurements. Both panels use the same logarithmic
+scale. Moving left means a shorter wait.
+
+```{r timing-plot, echo=FALSE, fig.alt="Median elapsed time and interquartile ranges for seven methods, comparing vectorized quadratic, vectorized kernels and scalar quadratic inputs for circles and a filled ring."}
+cols <- c(Vectorized = "#174879", Kernels = "#078071", Scalar = "#C0531B")
+limits <- range(unlist(lapply(timings, function(cases) {
+  lapply(cases, function(z) c(z$q25, z$q75))
+})))
+exponents <- seq(floor(log10(limits[1])), ceiling(log10(limits[2])))
+ticks <- sort(as.vector(outer(c(1, 2, 5), 10^exponents)))
+ticks <- ticks[ticks >= limits[1] / 1.5 & ticks <= limits[2] * 1.5]
+par(mfrow = c(1, 2), oma = c(2.5, 0, 2, 0.3), mgp = c(1.6, 0.3, 0),
+    tcl = -0.15, family = "sans", col.axis = "#33495C")
+for (i in seq_along(timings)) {
+  cases <- timings[[i]]
+  par(mar = c(1.5, if (i == 1) 6.2 else 0.7, 1.8, 0.6))
+  y <- rev(seq_along(methods))
+  plot.new()
+  plot.window(xlim = limits * c(1 / 1.5, 1.5), ylim = c(0.5, length(y) + 0.5),
+              log = "x", yaxs = "i")
+  abline(h = y + 0.5, col = "#E2E9E8")
+  abline(v = ticks, col = "#E2E9E8")
+  axis(1, at = ticks, labels = format(ticks, trim = TRUE, scientific = FALSE,
+                                     drop0trailing = TRUE),
+       tick = FALSE, cex.axis = 0.83)
+  if (i == 1) axis(2, at = y, labels = methods, las = 1, tick = FALSE,
+                   cex.axis = 0.93)
+  title(c("Two circles", "Filled ring")[i], line = 0.4, cex.main = 1.1,
+        col.main = "#19304A")
+  for (j in seq_along(cases)) {
+    z <- cases[[j]]
+    row <- y + c(0.22, 0, -0.22)[j]
+    segments(z$q25, row, z$q75, row, col = cols[j], lwd = 2)
+    points(z$median_ms, row, col = cols[j], pch = c(16, 17, 15)[j], cex = 0.87)
+  }
+}
+mtext("Elapsed time per call (ms)", side = 1, line = 0.55, outer = TRUE,
+      col = "#33495C", cex = 0.91)
+par(fig = c(0, 1, 0, 1), mar = rep(0, 4), oma = rep(0, 4), new = TRUE)
+plot.new()
+legend("top", legend = c("Vectorized quadratic", "48 kernels", "Scalar quadratic"),
+       col = cols, pch = c(16, 17, 15), horiz = TRUE, bty = "n", text.width = NA, cex = 0.91,
+       text.col = "#19304A")
+```
+
+```{r medians, echo=FALSE, results='asis'}
+for (i in seq_along(timings)) {
+  cases <- timings[[i]]
+  medians <- vapply(cases, function(z) z$median_ms, numeric(length(methods)))
+  tab <- data.frame(Method = methods, medians, check.names = FALSE)
+  cat("\n\n", knitr::kable(tab, format = "html", digits = 3,
+      col.names = c("Method", "Vectorized", "48 kernels", "Scalar"),
+      caption = paste(c("Two circles", "Filled ring")[i],
+                      "in milliseconds per call (median)")), "\n\n")
+}
+```
+
+```{r ratios, include=FALSE}
+ratio <- function(z) {
+  ms <- setNames(z$median_ms, z$method)
+  sprintf("%.2f", ms["grid"] / ms["trace"])
+}
+ratios <- vapply(timings$Circles, ratio, character(1))
+```
+
+For the two circles, dividing the grid time by the contour walk time
+gives **`r ratios["Vectorized"]`** for the vectorized quadratic,
+**`r ratios["Kernels"]`** for the kernels and **`r ratios["Scalar"]`**
+for the scalar quadratic. A ratio above one favors `trace`. Treat small
+differences cautiously, especially where the timing intervals overlap.
+
+## Where the time goes
+
+The following counts come from the separate, tracked runs of the
+vectorized quadratic. Each location is a pair of coordinates. A single
+call to `f` can handle many pairs.
+
+```{r counts, echo=FALSE}
+circles <- timings$Circles$Vectorized
+ring <- timings$Ring$Vectorized
+knitr::kable(data.frame(
+  Method = methods, circles[c("locations", "calls")],
+  ring[c("locations", "calls")]
+), col.names = c("Method", "Circle points", "Circle calls", "Ring points",
+                 "Ring calls"), format.args = list(big.mark = ","))
+```
+
+- **Cheap vectorized functions.** A single grid call can be competitive
+  even when it evaluates many more points. Adaptive searches also have to
+  manage visited cells and connect crossings.
+- **Expensive evaluations.** The kernels make each skipped point more
+  valuable. With scalar input, every skipped point also saves an R call.
+  Try `trace` and `quadtree` first in these cases.
+- **Filled bands.** Adaptive methods also sample the outer strip of the
+  window so that open boundaries can be closed. That cost appears even
+  when the ring lies entirely inside the window.
+- **Geometry.** `dual` estimates normals to preserve corners. `project`
+  spends additional evaluations on curvature. Time those methods at the
+  accuracy you need before choosing a resolution.
+
+## Reproduce the comparison
+
+### Keep the curves fixed
+
+```{r show-fields, ref.label="fields", eval=FALSE}
+```
+
+We use the quadratic twice, first with vectorized inputs and then with
+`input = "scalar"` to measure the cost of one R call per location.
+The third case, `kernels`, does more arithmetic per point while retaining
+vectorization. It increases strictly with squared radius. Evaluating it
+at the target radii gives the levels for the same two circles.
+
+```{r show-tasks, ref.label="tasks", eval=FALSE}
+```
+
+The regular methods use $129^2$ points. The adaptive methods start with
+16 intervals per axis and follow crossings at 128 intervals per axis.
+Both have the same finest cell width, $2/128$. Each method keeps its
+default refinement. In particular, `dual` and `project` bisect crossed
+edges up to eight times, and `project` can insert extra vertices.
+
+**Equal spacing does not imply equal error.** For example, the kernels
+change how well linear interpolation approximates each crossing.
+See `vignette("methods", package = "isobandf")` for a comparison of
+geometric error along the segments.
+
+### Time a complete call
+
+A preliminary call warms up the code and records the sampling work. We
+check that each result has two paths or rings near the requested radii.
+The methods can use different vertices and path orderings, so we turn
+off the object equality check in
+[`bench::mark()`](https://bench.r-lib.org/reference/mark.html).
+
+```{r show-measure, ref.label="measure", eval=FALSE}
+```
+
+Each combination gets 15 to 200 timed iterations, targeting at least
+0.1 seconds. The summaries include iterations with garbage collection.
+Memory profiling is disabled. The chart and tables are recomputed when
+this vignette is built.
+
+```{r show-benchmark, ref.label="benchmark", eval=FALSE}
+```
+
+### Adapt the benchmark
+
+For many levels, a different resolution or a function with substantial
+setup cost per batch, rerun the comparison on a representative example.
+After running the setup above, you can repeat a single measurement with
+
+```{r repeat-one, eval=FALSE}
+measure(make_task(quadratic, "xy", "lines"), "trace")
+```
+
+For a different shape, change the levels and replace the radius checks
+with a check appropriate to your geometry.
+
+This build used R `r getRversion()` on `r R.version$platform`,
+**isobandf** `r packageVersion("isobandf")`,
+**isoband** `r packageVersion("isoband")` and
+**bench** `r packageVersion("bench")`.

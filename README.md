@@ -90,9 +90,12 @@ box_curve <- isolines_f(box_field, lim, lim, method = "dual", max_depth = 4)
 <img src="man/figures/README-corners-1.png" alt="A magnified rectangle corner. Marching squares cuts off the tip, surface nets rounds it and dual contouring recovers the corner." width="100%" />
 
 The orange line marks the true corner. All three reconstructions above
-use the same coarse cells and eight bisections per crossed edge. See the
-[methods vignette](vignettes/methods.Rmd) for the comparison,
-assumptions and references.
+use the same coarse cells and eight bisections per crossed edge. The
+[methods vignette](vignettes/methods.Rmd) compares accuracy and explains
+the algorithms. The [timing vignette](vignettes/timing.Rmd) uses
+**bench** to time all seven methods for two circles and the filled ring
+between them. It shows how the cost of evaluating `f` changes which
+method is fastest.
 
 ## Function inputs
 
@@ -127,10 +130,20 @@ install **decor**. If you edit the native interface, run
 `cpp11::cpp_register()`. Regenerate the help files with
 `roxygen2::roxygenise()` and run `testthat::test_local()`.
 
-## Origins
+## Related projects
 
-The adaptive search builds on the ideas in
-[**biroot**](https://github.com/nathaniel-morgan/biroot) by Nathaniel
-Morgan, David Kahle and Michael Gallaugher. The result structure and
-regular-grid reference implementation come from
-[**isoband**](https://github.com/r-lib/isoband).
+- [**isoband**](https://isoband.r-lib.org/) computes lines and bands
+  from gridded values. **isobandf** uses its output format and calls it
+  directly for the default regular-grid calculation.
+- [**biroot**](https://github.com/nathaniel-morgan/biroot) searches for
+  the zero sets of bivariate functions. Its quadtree algorithm,
+  developed by Nathaniel Morgan, David Kahle and Michael Gallaugher,
+  inspired the adaptive search in **isobandf**.
+- [**ggfunction**](https://github.com/dusty-turner/ggfunction) draws
+  functions directly in **ggplot2**, including contour lines and filled
+  contours of bivariate functions.
+- [**ggdensity**](https://jamesotto852.github.io/ggdensity/) draws
+  highest-density regions containing a chosen probability, using either
+  observed data or a supplied density function.
+- [**ggclassify**](https://github.com/nathaniel-morgan/ggclassify) plots
+  classification regions and their decision boundaries in **ggplot2**.
