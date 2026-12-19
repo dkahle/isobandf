@@ -23,12 +23,8 @@ Useful links:
 Authors:
 \itemize{
   \item David Kahle \email{david@kahle.io} (\href{https://orcid.org/0000-0002-9999-1558}{ORCID})
-}
-
-Other contributors:
-\itemize{
-  \item Nathaniel Morgan (\href{https://orcid.org/0009-0008-1397-8522}{ORCID}) [contributor]
-  \item Michael Gallaugher (\href{https://orcid.org/0000-0002-5487-8965}{ORCID}) [contributor]
+  \item Nathaniel Morgan (\href{https://orcid.org/0009-0008-1397-8522}{ORCID})
+  \item Michael Gallaugher (\href{https://orcid.org/0000-0002-5487-8965}{ORCID})
 }
 
 }

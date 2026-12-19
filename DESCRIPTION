@@ -4,9 +4,9 @@ Version: 0.0.0.9000
 Authors@R: c(
     person("David", "Kahle", email = "david@kahle.io", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-9999-1558")),
-    person("Nathaniel", "Morgan", role = "ctb",
+    person("Nathaniel", "Morgan", role = "aut",
            comment = c(ORCID = "0009-0008-1397-8522")),
-    person("Michael", "Gallaugher", role = "ctb",
+    person("Michael", "Gallaugher", role = "aut",
            comment = c(ORCID = "0000-0002-5487-8965"))
     )
 Description: Trace level curves and filled contour regions of functions
