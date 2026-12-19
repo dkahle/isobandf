@@ -33,6 +33,12 @@ curves <- isolines_f(peaks, 0:1, 0:1, c(0.3, 0.6, 0.8),
 samples <- evaluations(curves)
 ```
 
+```{r homepage-animation, include=FALSE}
+# Keep the local pkgdown replay and the static figure on the same search.
+source("pkgdown/animation.R", local = TRUE)
+write_animation(peaks, curves)
+```
+
 ```{r search, echo=FALSE, fig.width=9, fig.height=4.7, fig.alt="Filled bands around two peaks and a sample map showing early and late evaluations concentrated near three contour levels."}
 library(grid)
 fills <- c("#F3F5EE", "#D5E7DE", "#ACD9CC", "#65BCAF", "#2C938E",

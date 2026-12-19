@@ -1,3 +1,90 @@
+#quadtree {
+  margin: 1.25rem 0;
+  font-variant-numeric: tabular-nums;
+}
+.search-plots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(.6rem, 3vw, 1.5rem);
+}
+.search-title, .search-controls, .field-key {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+.search-title {
+  justify-content: space-between;
+  color: #183551;
+  font-weight: 650;
+  margin-bottom: .45rem;
+}
+.search-title span, #search-stage {
+  color: #405d6c;
+  font-size: .88rem;
+  font-weight: 500;
+}
+.field-key i {
+  width: 5.5rem;
+  height: .55rem;
+  background: linear-gradient(90deg, #102c4a, #165776, #128689, #52b59c, #c6df8f, #ffcf63);
+}
+.search-field {
+  position: relative;
+}
+#quadtree canvas, #quadtree img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: .35rem;
+}
+.search-field canvas {
+  position: absolute;
+  inset: 0;
+}
+.search-controls {
+  gap: .85rem;
+  margin: .9rem 0 .6rem;
+}
+.search-controls button {
+  min-width: 5.7rem;
+  color: white;
+}
+.search-controls input {
+  flex: 1;
+  min-width: 0;
+  height: 2rem;
+  cursor: pointer;
+  accent-color: #146c67;
+}
+#search-stage {
+  min-width: 11rem;
+  text-align: right;
+}
+#quadtree figcaption {
+  color: #405d6c;
+  font-size: .91rem;
+}
+.template-home details summary {
+  color: #12655f;
+  font-weight: 600;
+  margin-bottom: .75rem;
+}
+@media (max-width: 575px) {
+  .search-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .search-controls {
+    flex-wrap: wrap;
+    row-gap: .15rem;
+  }
+  #search-stage {
+    width: 100%;
+    text-align: left;
+  }
+}
+
 /* Keep all three guides one click away on the home page. */
 .guide-links {
   display: grid;
