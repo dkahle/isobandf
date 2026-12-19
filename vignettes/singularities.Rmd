@@ -1,0 +1,288 @@
+---
+title: "Cusps, crossings and tangencies"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Cusps, crossings and tangencies}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7.2,
+                      fig.height = 4.1, dpi = 160, out.width = "100%")
+navy <- "#193B5C"
+teal <- "#078071"
+orange <- "#C0531B"
+panel <- function(xlim, ylim, label, asp = 1) {
+  plot.new()
+  plot.window(xlim, ylim, asp = asp, xaxs = "i", yaxs = "i")
+  rect(xlim[1], ylim[1], xlim[2], ylim[2], col = "#F5F8F7", border = NA)
+  title(label, line = .35, col.main = navy, cex.main = 1)
+}
+draw_paths <- function(p, col = navy, ...) {
+  for (i in split(seq_along(p$id), p$id)) lines(p$x[i], p$y[i], col = col, ...)
+}
+mark <- function(case) {
+  points(case$singularity[1], case$singularity[2], pch = 21, bg = "white",
+         col = orange, cex = 1.2, lwd = 1.7)
+}
+```
+
+A contour can pass exactly through a crossing and still turn the wrong way
+if you're following a particular branch. A small change in the grid can
+also make a cusp look blunt or join two separate regions. Here we'll check
+the position of the curve, the connections between its branches and the
+regions it encloses.
+
+## Eight test curves
+
+Each orange circle marks a point where both $f$ and its gradient vanish.
+The blue curves come from exact parametrizations. You can use the same
+cases as the package tests by calling `singular_contours()`.
+
+```{r}
+library(isobandf)
+cases <- singular_contours()
+names(cases)
+```
+
+```{r gallery, echo=FALSE, fig.alt="Two cusps, tangent parabolas, two transverse crossings, three intersecting lines, a figure eight and tangent circles. Each singular point is at the center of the square."}
+par(mfrow = c(2, 4), mar = c(.35, .4, 1.75, .4), cex = .94)
+for (case in cases) {
+  panel(case$xlim, case$ylim, case$title)
+  abline(h = 0, v = 0, col = "#D8E4E3")
+  draw_paths(case$reference, lwd = 2.2)
+  mark(case)
+}
+```
+
+Each case includes the function, the window $[-1,1]^2$, the contour level,
+the singular point and a reference path in the same `x`, `y`, `id` format
+as one level of `isolines_f()`. You can move all eight singularities by
+passing `offset = c(x, y)`. The window stays fixed.
+
+```{r}
+methods <- c("grid", "triangles", "quadtree", "trace",
+             "surface_nets", "dual", "project")
+trace_curve <- function(case, method, depth = 5) {
+  isolines_f(case$f, case$xlim, case$ylim, case$level, method = method,
+             n = 2^depth + 1, min_depth = 3, max_depth = depth, track = TRUE)
+}
+```
+
+We use 32 intervals per axis at the finest resolution, so the cell width
+is $h = 1/16$. The adaptive searches start with eight intervals per axis.
+Each method uses its default edge refinement. In particular, `dual` and
+`project` bisect crossed edges eight times.
+
+## When does a cusp disappear between rows?
+
+The ordinary cusp satisfies $4y^2=x^3$. Move its tip up by $1/32$, halfway
+between sample rows. The two nearest rows first reach the curve at
+$x = (4/32^2)^{1/3}$, about 0.1575. Closer to the tip, both branches fit
+between those rows and all four corners of a cell can have the same sign.
+
+```{r}
+half <- singular_contours(c(0, 1/32))
+coarse <- trace_curve(half$cusp, "quadtree")
+projected <- trace_curve(half$cusp, "project")
+fine <- trace_curve(half$cusp, "quadtree", depth = 6)
+```
+
+```{r cusp, echo=FALSE, fig.height=2.25, fig.alt="Zoom on the shifted cusp. Both coarse searches cut off the tip. A finer mesh samples the central row and reaches the tip."}
+par(mfrow = c(1, 3), mar = c(1.8, .55, 1.8, .55), cex = .94,
+    mgp = c(1.6, .3, 0), tcl = -.2)
+fits <- list(coarse, projected, fine)
+labels <- c("Quadtree, 32", "Project, 32", "Quadtree, 64")
+for (i in seq_along(fits)) {
+  panel(c(-.035, .345), c(-.095, .1575), labels[i], asp = NA)
+  mesh <- seq(-1, 1, length.out = if (i == 3) 65 else 33)
+  abline(v = mesh, h = mesh, col = "#D2DFDF")
+  draw_paths(half$cusp$reference, col = "#E19058", lwd = 4)
+  draw_paths(fits[[i]][[1]], lwd = 2)
+  mark(half$cusp)
+  axis(1, at = c(0, .1, .2, .3), col = NA, col.axis = navy, cex.axis = .9)
+}
+```
+
+Orange shows the reference and blue shows the returned path. The labels
+give the number of intervals per axis. Projection improves the fit along
+the visible branches but cannot recover the missing tip. Doubling the
+resolution puts a row directly through this tip.
+
+For the higher cusp, $4y^2=x^5$, and the tacnode, $4y^2=x^4$, the branches
+stay close together even longer. Compare the smallest horizontal distance
+from a returned vertex to the singularity in each case.
+
+```{r}
+tip_gap <- function(case, depth = 5) {
+  vapply(methods, function(m) {
+    p <- trace_curve(case, m, depth)[[1]]
+    min(abs(p$x - case$singularity[1]))
+  }, numeric(1))
+}
+tips <- cbind(tip_gap(cases$cusp), tip_gap(half$cusp), tip_gap(half$higher_cusp),
+              tip_gap(half$tacnode), tip_gap(half$cusp, 6))
+knitr::kable(tips, digits = 4, col.names = c("Cusp on row", "Cusp",
+             "Higher cusp", "Tacnode", "Cusp, 64"))
+```
+
+Only the first column uses the original position. For the shifted tacnode
+each method leaves a gap from $-0.25$ to $0.25$ between the left and right
+pieces. The lost portion spans eight cells. A more precise root on an
+already crossed edge won't reveal the branches inside that gap.
+
+## Which branch comes out the other side?
+
+At the crossing $xy=0$, the two straight lines continue from bottom to top
+and from left to right. A contour algorithm tracing the boundary of a sign
+region can also turn left or right. Both choices separate positive and
+negative values. The `id` vector tells us which arms it joined.
+
+Move the crossing one quarter of a cell to the right and three quarters
+of a cell up. Follow the **blue** path from the bottom of each panel. The
+other path is green. All panels show the same small part of the window.
+
+```{r}
+shifted <- singular_contours(c(1, 3) / 64)
+compare <- function(case) {
+  setNames(lapply(methods, function(m) trace_curve(case, m)), methods)
+}
+aligned <- compare(cases$crossing)
+moved <- compare(shifted$crossing)
+```
+
+```{r crossing, echo=FALSE, fig.alt="The reference path goes straight up. Triangles turn right from the bottom, while the six other methods turn left. Surface nets and dual contouring round off the turn."}
+par(mfrow = c(2, 4), mar = c(.35, .4, 1.75, .4), cex = .94)
+paths <- c(list(Reference = shifted$crossing$reference), lapply(moved, "[[", 1))
+for (label in names(paths)) {
+  p <- paths[[label]]
+  panel(c(-.11, .14), c(-.08, .17), label)
+  abline(h = (-2:3)/16, v = (-2:3)/16, col = "#D2DFDF")
+  for (i in split(seq_along(p$id), p$id)) {
+    col <- if (any(p$y[i] == -1)) navy else teal
+    lines(p$x[i], p$y[i], col = col, lwd = 2.5)
+  }
+  mark(shifted$crossing)
+}
+```
+
+The triangular mesh uses its diagonal to choose the pairing. The other
+six use the mean corner value in this cell. The dual method falls back to
+the surface-net construction here because four edges cross the level.
+
+To measure position, project the marked point onto each line segment
+and clamp the projection to the segment. Checking only the returned
+vertices would overstate the distance when the closest point lies inside
+a segment. Skip pairs with different IDs to avoid inventing a connecting
+segment.
+
+```{r}
+distance <- function(p, point) {
+  i <- which(diff(p$id) == 0)
+  if (!length(i)) return(Inf)
+  x <- p$x[i] - point[1]
+  y <- p$y[i] - point[2]
+  dx <- diff(p$x)[i]
+  dy <- diff(p$y)[i]
+  t <- -(x * dx + y * dy) / (dx^2 + dy^2)
+  t[!is.finite(t)] <- 0  # repeated vertex
+  t <- pmin(1, pmax(0, t))
+  min(sqrt((x + t * dx)^2 + (y + t * dy)^2))
+}
+
+# For this example a single path reaches the bottom of the square.
+exit_side <- function(p) {
+  i <- which(p$id == p$id[p$y == -1])
+  if (any(p$x[i] == -1)) "left" else if (any(p$x[i] == 1)) "right" else "top"
+}
+```
+
+```{r}
+crossings <- do.call(rbind, lapply(methods, function(m) {
+  a <- aligned[[m]][[1]]
+  b <- moved[[m]][[1]]
+  data.frame(method = m, on_grid = distance(a, c(0, 0)),
+             exit = exit_side(a), shifted = distance(b, shifted$crossing$singularity),
+             new_exit = exit_side(b), samples = nrow(evaluations(moved[[m]])))
+}))
+knitr::kable(crossings, digits = 4, col.names = c("Method", "On-grid gap",
+             "Exit", "Shifted gap", "New exit", "Shifted samples"))
+```
+
+At the original position, `dual` and `triangles` reach the origin exactly.
+Both turn right there. After the shift, only `triangles` turns right.
+The `grid`, `quadtree` and `trace` paths have the same distance and pairing
+in each run, even though their evaluation counts differ.
+
+## Compare all eight cases
+
+Here is the distance from the shifted singularity to the nearest segment
+for each curve. Each row uses the same offset, $(1/64, 3/64)$. Small values
+indicate that at least one piece of the result came close to the point.
+The crossing example shows why that alone can't establish that every arm
+is present or connected as expected.
+
+```{r}
+gaps <- vapply(shifted, function(case) {
+  vapply(compare(case), function(z) distance(z[[1]], case$singularity),
+         numeric(1))
+}, numeric(length(methods)))
+rownames(gaps) <- methods
+knitr::kable(t(gaps), digits = 4)
+```
+
+The tangent fit in `dual` helps at the oblique crossing and the triple
+point. At the higher cusp, ordinary grid interpolation comes closer to the
+tip. To control for edge refinement, try setting the same value of
+`refine` in `trace_curve()` for every method. To test sensitivity to
+alignment, hold the depth fixed and vary `offset`.
+
+## Do the filled regions stay separate?
+
+The boundaries of the two disks in `circles` touch at a point excluded
+from the band $f < 0$. Their total area is $2\pi(3/8)^2$. We can
+compare that area with the signed area of the returned rings and count how
+many rings the method used.
+
+```{r}
+disks <- function(case, depth = 5) {
+  isobands_f(case$f, case$xlim, case$ylim, -Inf, case$level,
+             method = "quadtree", min_depth = 3, max_depth = depth)[[1]]
+}
+ring_areas <- function(p) {
+  vapply(split(seq_along(p$id), p$id), function(i) {
+    j <- c(i[-1], i[1])
+    sum(p$x[i] * p$y[j] - p$x[j] * p$y[i]) / 2
+  }, numeric(1))
+}
+bands <- list("Aligned, 32" = disks(cases$circles),
+              "Shifted, 32" = disks(shifted$circles),
+              "Shifted, 128" = disks(shifted$circles, depth = 7))
+areas <- lapply(bands, ring_areas)
+knitr::kable(data.frame(rings = lengths(areas), area = vapply(areas, sum, 0),
+                        exact = 2 * pi * (3/8)^2), digits = 4)
+```
+
+```{r disks, echo=FALSE, fig.height=2.2, fig.alt="At the contact between two tangent disks, the aligned grid keeps two regions separate while a shifted grid fills a narrow bridge. Increasing the resolution separates the disks again."}
+par(mfrow = c(1, 3), mar = c(.35, .45, 1.8, .45), cex = .94)
+for (label in names(bands)) {
+  case <- if (startsWith(label, "Aligned")) cases$circles else shifted$circles
+  p <- bands[[label]]
+  panel(case$singularity[1] + c(-.24, .24),
+        case$singularity[2] + c(-.16, .16), label)
+  for (i in split(seq_along(p$id), p$id)) {
+    fill <- c("#ACD9CC", "#BDD5EC")[p$id[i[1]]]
+    polygon(p$x[i], p$y[i], col = fill, border = navy, lwd = 1.6)
+  }
+  draw_paths(case$reference, col = orange, lty = 2, lwd = 1.6)
+  mark(case)
+}
+```
+
+Each fill color represents one returned ring. The dashed outlines trace
+the true circles near their point of contact. All three areas agree with
+the exact area to within half a percent, yet the shifted 32-interval mesh
+fills a narrow bridge between the disks. With 128 intervals the contact
+point lands on a mesh vertex and the two rings separate again. If separate
+regions matter, check the rings as well as their total area.

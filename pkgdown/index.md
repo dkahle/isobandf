@@ -5,8 +5,9 @@ levels you want to draw. It returns paths and polygons you can use directly
 with [isoband](https://isoband.r-lib.org/).
 
 <div class="guide-links">
-<a href="articles/methods.html"><strong>Choosing a contour method</strong><span>Explore how seven algorithms sample a function and approximate curves.</span></a>
-<a href="articles/timing.html"><strong>Timing the contour methods</strong><span>Compare elapsed times for vectorized, computationally expensive and scalar functions.</span></a>
+<a href="articles/methods.html"><strong>Choosing a method</strong><span>See how seven algorithms sample a function and trace its contours.</span></a>
+<a href="articles/singularities.html"><strong>Singularities</strong><span>Compare how each method handles cusps, crossings and tangencies.</span></a>
+<a href="articles/timing.html"><strong>Timing the methods</strong><span>Compare elapsed times for vectorized, expensive and scalar functions.</span></a>
 </div>
 
 ![Filled bands around two peaks and the locations sampled to find three contour levels, colored from early to late.](man/figures/README-search-1.png)

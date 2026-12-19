@@ -19,12 +19,15 @@ home:
 
 navbar:
   structure:
-    left: [methods, timing, reference]
+    left: [methods, singularities, timing, reference]
     right: [github]
   components:
     methods:
       text: Methods
       href: articles/methods.html
+    singularities:
+      text: Singularities
+      href: articles/singularities.html
     timing:
       text: Timing
       href: articles/timing.html
@@ -33,6 +36,7 @@ articles:
 - title: "Vignettes"
   contents:
   - methods
+  - singularities
   - timing
 
 reference:
@@ -42,6 +46,9 @@ reference:
 - title: "Sampling history"
   contents:
   - evaluations
+- title: "Test curves"
+  contents:
+  - singular_contours
 - title: "Package overview"
   contents:
   - isobandf-package

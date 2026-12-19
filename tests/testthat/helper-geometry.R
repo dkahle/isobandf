@@ -1,3 +1,6 @@
+contour_methods <- c("grid", "triangles", "quadtree", "trace",
+                     "surface_nets", "dual", "project")
+
 signed_ring_areas <- function(level) {
   indices <- split(seq_along(level$id), level$id)
   vapply(indices, function(i) {

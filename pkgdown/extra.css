@@ -1,7 +1,7 @@
-/* Keep both guides one click away on the home page. */
+/* Keep all three guides one click away on the home page. */
 .guide-links {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
   margin: 1.5rem 0;
 }
@@ -36,7 +36,10 @@
   color: #526879;
   margin: .4rem 0 1.5rem;
 }
-@media (max-width: 575px) {
+@media (max-width: 767px) {
+  .guide-links {
+    grid-template-columns: 1fr;
+  }
   main table.table {
     display: block;
     overflow-x: auto;

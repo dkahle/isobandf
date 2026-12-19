@@ -3,4 +3,5 @@
 export(evaluations)
 export(isobands_f)
 export(isolines_f)
+export(singular_contours)
 useDynLib(isobandf, .registration = TRUE)
