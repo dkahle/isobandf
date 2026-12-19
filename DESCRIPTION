@@ -5,9 +5,9 @@ Authors@R: c(
     person("David", "Kahle", email = "david@kahle.io", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-9999-1558")),
     person("Nathaniel", "Morgan", role = "ctb",
-           comment = c(ORCID = "0009-0008-1397-8522", "Prior work on biroot")),
+           comment = c(ORCID = "0009-0008-1397-8522")),
     person("Michael", "Gallaugher", role = "ctb",
-           comment = c(ORCID = "0000-0002-5487-8965", "Prior work on biroot"))
+           comment = c(ORCID = "0000-0002-5487-8965"))
     )
 Description: Trace level curves and filled contour regions of functions
     over rectangular domains. Adaptive subdivision and contour following
@@ -17,6 +17,8 @@ Description: Trace level curves and filled contour regions of functions
     in 'isoband'. Optionally record the location, order and value of each
     function evaluation.
 License: MIT + file LICENSE
+URL: https://github.com/dkahle/isobandf
+BugReports: https://github.com/dkahle/isobandf/issues
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
 Imports:
@@ -29,6 +31,7 @@ Suggests:
     rmarkdown,
     testthat (>= 3.0.0)
 VignetteBuilder: knitr
+Config/Needs/website: pkgdown (>= 2.2.0)
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.0.0

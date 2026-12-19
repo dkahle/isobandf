@@ -87,7 +87,7 @@
 #' rings <- isobands_f(f, lim, lim, 0.5, 1, method = "trace")
 #' lengths(isoband::iso_to_sfg(rings))
 #'
-#' # A function of a single point, as in biroot
+#' # A function of a single point
 #' circle <- function(v) sum(v^2) - 1
 #' path <- isolines_f(circle, lim, lim, input = "point", max_depth = 5)
 #' @export

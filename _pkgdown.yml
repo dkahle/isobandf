@@ -1,0 +1,47 @@
+# This site is opened locally. Leave the public site URL unset.
+template:
+  bootstrap: 5
+  math-rendering: mathml
+  bslib:
+    primary: "#146C67"
+    link-color: "#12655F"
+    headings-color: "#183551"
+    body-color: "#263F51"
+    code-color: "#185E65"
+    navbar-light-bg: "#F1F7F5"
+
+repo:
+  branch: main
+
+home:
+  title: "Contours of bivariate functions in R"
+  description: "Trace level curves and filled regions from a function of two variables. Compare seven methods for accuracy, speed and sampling cost."
+
+navbar:
+  structure:
+    left: [methods, timing, reference]
+    right: [github]
+  components:
+    methods:
+      text: Methods
+      href: articles/methods.html
+    timing:
+      text: Timing
+      href: articles/timing.html
+
+articles:
+- title: "Vignettes"
+  contents:
+  - methods
+  - timing
+
+reference:
+- title: "Lines and filled regions"
+  contents:
+  - isolines_f
+- title: "Sampling history"
+  contents:
+  - evaluations
+- title: "Package overview"
+  contents:
+  - isobandf-package

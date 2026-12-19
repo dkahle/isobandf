@@ -12,3 +12,4 @@
 src/*.d
 src/symbols.rds
 dist/
+docs/

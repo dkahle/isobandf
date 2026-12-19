@@ -4,3 +4,6 @@
 ^LICENSE\.md$
 ^dist$
 ^README\.html$
+^_pkgdown\.yml$
+^pkgdown$
+^docs$

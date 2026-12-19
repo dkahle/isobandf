@@ -8,6 +8,14 @@
 \description{
 Trace level curves and filled contour regions of functions over rectangular domains. Adaptive subdivision and contour following concentrate function evaluations near requested levels. Regular grids and triangulations provide alternative sampling and interpolation schemes. Results work with the plotting and spatial conversion tools in 'isoband'. Optionally record the location, order and value of each function evaluation.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/dkahle/isobandf}
+  \item Report bugs at \url{https://github.com/dkahle/isobandf/issues}
+}
+
+}
 \author{
 \strong{Maintainer}: David Kahle \email{david@kahle.io} (\href{https://orcid.org/0000-0002-9999-1558}{ORCID})
 
@@ -18,8 +26,8 @@ Authors:
 
 Other contributors:
 \itemize{
-  \item Nathaniel Morgan (\href{https://orcid.org/0009-0008-1397-8522}{ORCID}) (Prior work on biroot) [contributor]
-  \item Michael Gallaugher (\href{https://orcid.org/0000-0002-5487-8965}{ORCID}) (Prior work on biroot) [contributor]
+  \item Nathaniel Morgan (\href{https://orcid.org/0009-0008-1397-8522}{ORCID}) [contributor]
+  \item Michael Gallaugher (\href{https://orcid.org/0000-0002-5487-8965}{ORCID}) [contributor]
 }
 
 }

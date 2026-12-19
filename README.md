@@ -100,8 +100,9 @@ method is fastest.
 ## Function inputs
 
 By default, `f(x, y)` receives paired vectors. Use `input = "scalar"`
-for one pair per call. Both calling conventions from **biroot** are
-supported.
+for one pair per call. Use `input = "point"` for a single vector
+`c(x, y)` or `input = "data.frame"` for a batch with columns `x` and
+`y`.
 
 ``` r
 isolines_f(function(v) sum(v^2) - 1, lim, lim, input = "point") |> names()
@@ -130,15 +131,14 @@ install **decor**. If you edit the native interface, run
 `cpp11::cpp_register()`. Regenerate the help files with
 `roxygen2::roxygenise()` and run `testthat::test_local()`.
 
+To build the documentation site and open both vignettes from its
+navigation bar, run `pkgdown::build_site()` from the package directory.
+
 ## Related projects
 
 - [**isoband**](https://isoband.r-lib.org/) computes lines and bands
   from gridded values. **isobandf** uses its output format and calls it
   directly for the default regular-grid calculation.
-- [**biroot**](https://github.com/nathaniel-morgan/biroot) searches for
-  the zero sets of bivariate functions. Its quadtree algorithm,
-  developed by Nathaniel Morgan, David Kahle and Michael Gallaugher,
-  inspired the adaptive search in **isobandf**.
 - [**ggfunction**](https://github.com/dusty-turner/ggfunction) draws
   functions directly in **ggplot2**, including contour lines and filled
   contours of bivariate functions.
