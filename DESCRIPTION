@@ -1,0 +1,33 @@
+Package: isobandf
+Title: Generate Isolines and Isobands from Bivariate Functions
+Version: 0.0.0.9000
+Authors@R: c(
+    person("David", "Kahle", email = "david@kahle.io", role = c("aut", "cre"),
+           comment = c(ORCID = "0000-0002-9999-1558")),
+    person("Nathaniel", "Morgan", role = "ctb",
+           comment = c(ORCID = "0009-0008-1397-8522", "Prior work on biroot")),
+    person("Michael", "Gallaugher", role = "ctb",
+           comment = c(ORCID = "0000-0002-5487-8965", "Prior work on biroot"))
+    )
+Description: Trace level curves and filled contour regions of functions
+    over rectangular domains. Adaptive subdivision and contour following
+    concentrate function evaluations near requested levels. Regular grids
+    and triangulations provide alternative sampling and interpolation
+    schemes. Results work with the plotting and spatial conversion tools
+    in 'isoband'. Optionally record the location, order and value of each
+    function evaluation.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports:
+    isoband
+LinkingTo:
+    cpp11
+Suggests:
+    knitr,
+    rmarkdown,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.0.0

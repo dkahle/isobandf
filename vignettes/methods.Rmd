@@ -1,0 +1,227 @@
+---
+title: "Choosing a contour method"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Choosing a contour method}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 3.1, dpi = 144, out.width = "100%")
+```
+
+Two choices govern the approximation. **Discovery** decides where to
+evaluate the function. **Reconstruction** decides how to connect those
+observations into level curves. The same choices apply to filled bands.
+In a single call the two sides of a shared band boundary reuse the same
+crossings and any refinements.
+
+| Method | Discovery | Reconstruction |
+|:--|:--|:--|
+| `grid` | All lattice points | Marching squares |
+| `triangles` | All lattice points | Marching triangles |
+| `quadtree` | Subdivision, then a walk across any missed edges | Marching squares |
+| `trace` | Edge bisection, then a cell walk | Marching squares |
+| `surface_nets` | Quadtree | Mean crossing position per branch |
+| `dual` | Quadtree | Tangent fit per branch |
+| `project` | Quadtree | Marching squares, then off-grid projection |
+
+## Compare the work and the error
+
+Consider the circle of radius $\sqrt{0.45}$ on $[-1,1]^2$. Request
+128 intervals on each axis. At this resolution the adaptive methods use a
+fine cell width of $2/128$ wherever they follow a contour. Each method uses
+its default edge refinement. To compare just the reconstructions, pass the
+same `refine` value to all of them.
+
+```{r}
+library(isobandf)
+lim <- c(-1, 1)
+radial <- function(x, y) x^2 + y^2
+methods <- c("grid", "triangles", "quadtree", "trace",
+             "surface_nets", "dual", "project")
+
+circle <- function(method) {
+  isolines_f(radial, lim, lim, levels = 0.45, method = method,
+             n = 129, min_depth = 4, max_depth = 7, track = TRUE)
+}
+results <- setNames(lapply(methods, circle), methods)
+```
+
+For a circle we can find the largest radial error anywhere along each
+straight segment. The largest radius occurs at an endpoint. The smallest
+occurs at the point nearest the origin. For a segment from $a$ to $a+d$
+the nearest point has parameter $t=-a^T d / (d^T d)$ clipped to $[0,1]$.
+Checking vertices alone would hide the error between them.
+
+```{r}
+compare <- function(result) {
+  p <- result[[1]]
+  x <- head(p$x, -1)
+  y <- head(p$y, -1)
+  dx <- diff(p$x)
+  dy <- diff(p$y)
+  t <- -(x * dx + y * dy) / (dx^2 + dy^2)
+  t[!is.finite(t)] <- 0
+  t <- pmin(1, pmax(0, t))
+  radii <- sqrt(c(radial(x, y), radial(x + t * dx, y + t * dy)))
+  samples <- evaluations(result)
+  data.frame(locations = nrow(samples), calls = max(samples$batch),
+             segments = length(dx),
+             max_error = signif(max(abs(radii - sqrt(0.45))), 4))
+}
+do.call(rbind, lapply(results, compare))
+```
+
+`trace` saves locations here but needs more calls than `quadtree`. A
+vectorized model with substantial setup cost per call may favor a single
+`grid` batch. A pointwise model can benefit more from reducing the number
+of locations. Measure both on your function. The table counts work for one
+curve. Dense level sequences can make most cells relevant.
+
+```{r locations, echo=FALSE, fig.alt="The grid samples every location. The quadtree and contour walk sample a sparse region around the same circle."}
+par(mfrow = c(1,3), mar = c(.3,.5,2,.5), xaxs = "i", yaxs = "i")
+for (m in c("grid", "quadtree", "trace")) {
+  z <- results[[m]]
+  s <- evaluations(z)
+  plot(s$x, s$y, axes = FALSE, xlab = "", ylab = "", asp = 1,
+       col = "#2C938E", pch = 16, cex = .21)
+  lines(z[[1]]$x, z[[1]]$y, col = "#132E55", lwd = 1.7)
+  title(paste(m, format(nrow(s), big.mark = ",")), col.main = "#19304A",
+        cex.main = .95, line = .4)
+}
+```
+
+## What the sampler can miss
+
+A quadtree starts at depth `min_depth`. Each subdivision splits a cell
+into four children. A corner counts as high if its value equals or exceeds
+the requested level. Cells straddling any threshold are subdivided, as are
+transitions into missing data. The final cell walk can cross into a
+neighbor previously thought empty. This closes gaps when two intersections
+on a coarse edge were invisible at its endpoints.
+
+`trace` uses the same initial mesh. It bisects edges whose endpoint
+classifications differ, then follows crossings through adjacent cells at
+`max_depth`. This is a lattice walk. It needs a seed for each component.
+
+A small disk illustrates the discovery problem. The function below gives
+distance to the center. Its value changes by at most the distance between
+any two points, so a valid Euclidean Lipschitz bound is 1.
+
+```{r}
+distance <- function(x, y) sqrt((x - 0.375)^2 + (y - 0.375)^2)
+find_disk <- function(bound) {
+  isolines_f(distance, 0:1, 0:1, 0.04, min_depth = 2, max_depth = 7,
+             lipschitz = bound, track = TRUE)
+}
+sapply(list(ordinary = find_disk(NULL), bounded = find_disk(1)), function(z) {
+  c(locations = nrow(evaluations(z)), vertices = length(z[[1]]$x))
+})
+```
+
+Every point in a cell is within half the diagonal length $r$ of a
+corner. For a function with bound $L$ and corner values ranging from
+$m$ to $M$, the cell values lie in $[m-Lr,M+Lr]$. A quadtree supplied
+with `lipschitz = L` also explores cells whose interval contains a requested
+level. Overestimating $L$ increases work. Underestimating it can miss
+features. Use this argument for a finite function on the whole window.
+
+Resolution still limits what can be seen. Even a valid bound cannot resolve
+a loop inside a single final cell without a crossing. Increase
+`max_depth` as needed. Methods such as
+[Plantinga and Vegter's isotopic approximation](https://math.nyu.edu/~exact/pap/mesh/vegter/isotopic-meshing.pdf)
+use stronger interval information to establish topological guarantees.
+This package makes no such guarantee for arbitrary R callbacks.
+
+## Reconstruction and sharp corners
+
+With `method = "grid"` and the default controls, **isobandf** sends a
+matrix with rows indexed by $y$ and columns indexed by $x$ directly to
+[**isoband**](https://isoband.r-lib.org/articles/isoband1.html).
+For the other methods, a C++ mesh stores requested points, connects
+crossings by shared edge identity and assembles the results by following
+directed arcs. A band has its interior on the left. Window edges and
+missing-data boundaries supply the remaining arcs for clipped polygons.
+Exact-level plateaus and tangencies need care. For example, $x^2$ has
+no strictly negative samples, so its zero set produces no sign change.
+
+Marching squares connects crossings with chords. With four crossings,
+`decider = "mean"` connects the high corners if the mean of all four
+corners is at least the level. `decider = "asymptotic"` instead uses the
+saddle value of the bilinear interpolant, following
+[Nielson and Hamann](https://people.eecs.berkeley.edu/~jrs/meshpapers/NielsonHamann.pdf).
+`triangles` avoids this choice by dividing every cell along a diagonal.
+Alternating the diagonal direction reduces the preference for one
+orientation. The diagonal still influences the result.
+
+A dual method places a vertex inside a cell and joins it to the vertices
+of adjacent cells. In this two-dimensional implementation a cell with
+two branches gets one representative per branch. Open curves retain
+their boundary crossings. `surface_nets` uses the mean of the two edge
+intersections on each branch. This is a simple surface-net construction
+without an elastic smoothing step.
+
+Following [Ju, Losasso, Schaefer and Warren](https://people.eecs.berkeley.edu/~jrs/meshpapers/JuLosassoSchaeferWarren.pdf),
+`dual` estimates a normal $n_i$ at each crossing $p_i$ and seeks a point
+$q$ minimizing the sum of squared normal distances
+
+$$
+\sum_i \left[n_i^T(q-p_i)\right]^2.
+$$
+
+For two independent normals this is the intersection of two tangent lines.
+We estimate the normals with finite differences clipped to the window.
+Nearly parallel tangents, ill-defined gradients, intersections outside the
+cell and saddle branches use the mean crossing position. This fallback
+avoids a large excursion when the fit is unstable.
+
+```{r}
+box_field <- function(x, y) pmax(abs(x) - 0.73, abs(y) - 0.64)
+corner_error <- function(method) {
+  p <- isolines_f(box_field, lim, lim, method = method, max_depth = 4,
+                  refine = 8)[[1]]
+  min(sqrt((p$x - 0.73)^2 + (p$y - 0.64)^2))
+}
+sapply(c("quadtree", "surface_nets", "dual"), corner_error)
+```
+
+Here the two tangents recover a corner inside a coarse cell. Dual vertices
+can also round narrow features or shift the boundary of a thin band.
+Check the output at a finer resolution if nearby branches matter.
+
+## Edge roots and off-grid projection
+
+`refine` bisects each crossed edge, then interpolates within the remaining
+bracket. It defaults to eight rounds for `dual` and `project`, and zero
+elsewhere. Edge refinement is useful for binary decisions as well as
+smooth functions. It cannot discover additional branches inside a cell.
+
+`project` also predicts the midpoint of each contour chord and seeks a
+point at the requested level along the chord normal. A batched secant
+iteration corrects the prediction inside the original cell, up to a
+quarter of the chord length from the midpoint. The algorithm retains
+the chord when a local monotone bracket or a reliable correction is
+unavailable. Each successful round yields two shorter chords.
+`project_depth` controls the number of rounds. This local predictor and
+corrector uses mesh connectivity throughout. Full numerical continuation
+would also need to identify seeds, trace branches and decide when to stop.
+
+## Inspect the evaluation history
+
+```{r}
+s <- evaluations(results$dual)
+table(s$stage, s$depth, useNA = "ifany")
+head(s)
+```
+
+With `track = TRUE`, `order` numbers input pairs and `batch` numbers actual
+calls to `f`. Within a vectorized call, order means argument position.
+With `input = "scalar"` or `"point"` each row represents a separate call.
+The sampling cache is local to one search, including all requested levels.
+Refinement, normal estimation and projection use the same cache. The
+`value` column retains the raw numeric result even when a non-finite
+value is treated as missing. No preliminary calls probe the function's
+input convention.

@@ -1,0 +1,49 @@
+test_that("normal projection reduces the error between contour vertices", {
+  f <- function(x, y) x^2 + y^2
+  lim <- c(-1.5, 1.5)
+  circle <- function(depth) {
+    isolines_f(f, lim, lim, 1, method = "project", project_depth = depth,
+               min_depth = 3, max_depth = 4, refine = 14, track = TRUE)
+  }
+  chord_error <- function(line) {
+    x <- line$x
+    y <- line$y
+    xm <- (x[-1] + x[-length(x)]) / 2
+    ym <- (y[-1] + y[-length(y)]) / 2
+    max(abs(f(xm, ym) - 1))
+  }
+  straight <- circle(0)
+  projected <- circle(2)
+  expect_lt(chord_error(projected[[1]]), chord_error(straight[[1]]) / 8)
+  expect_lt(max(abs(f(projected[[1]]$x, projected[[1]]$y) - 1)), 1e-9)
+  log <- evaluations(projected)
+  expect_true(any(log$stage == "project"))
+  expect_true(all(abs(log$x) <= 1.5 & abs(log$y) <= 1.5))
+  expect_false(anyDuplicated(log[c("x", "y")]) > 0)
+})
+
+test_that("projection keeps straight segments and skips invalid predictors", {
+  line <- function(f, depth) {
+    isolines_f(f, 0:1, 0:1, method = "project", project_depth = depth,
+               min_depth = 0, max_depth = 0)
+  }
+  affine <- function(x, y) y - x
+  masked <- function(x, y) ifelse(x == 0.5 & y == 0.5, NA_real_, y - x^2)
+  expect_identical(line(affine, 2), line(affine, 0))
+  expect_identical(line(masked, 2), line(masked, 0))
+})
+
+test_that("adjacent projected bands share exactly the same contour", {
+  f <- function(x, y) x^2 + y^2
+  lim <- c(-1.5, 1.5)
+  bands <- isobands_f(f, lim, lim, c(-Inf, 1), c(1, Inf), method = "project",
+                      min_depth = 3, max_depth = 4)
+  disk <- bands[[1]]
+  outside <- bands[[2]]
+  hole <- abs(outside$x) < 1.5 & abs(outside$y) < 1.5
+  expect_gt(length(disk$x), 50)
+  expect_identical(
+    sort(complex(real = disk$x, imaginary = disk$y)),
+    sort(complex(real = outside$x[hole], imaginary = outside$y[hole]))
+  )
+})

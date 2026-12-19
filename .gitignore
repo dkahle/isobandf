@@ -1,0 +1,14 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+.DS_Store
+*.o
+*.so
+*.dll
+*.dylib
+*.tar.gz
+*.Rcheck/
+src/*.d
+src/symbols.rds
+dist/
