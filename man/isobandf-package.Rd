@@ -11,6 +11,7 @@ Trace level curves and filled contour regions of functions over rectangular doma
 \seealso{
 Useful links:
 \itemize{
+  \item \url{https://www.kahle.io/isobandf/}
   \item \url{https://github.com/dkahle/isobandf}
   \item Report bugs at \url{https://github.com/dkahle/isobandf/issues}
 }

@@ -17,7 +17,7 @@ Description: Trace level curves and filled contour regions of functions
     in 'isoband'. Optionally record the location, order and value of each
     function evaluation.
 License: MIT + file LICENSE
-URL: https://github.com/dkahle/isobandf
+URL: https://www.kahle.io/isobandf/, https://github.com/dkahle/isobandf
 BugReports: https://github.com/dkahle/isobandf/issues
 Encoding: UTF-8
 Depends: R (>= 4.1.0)

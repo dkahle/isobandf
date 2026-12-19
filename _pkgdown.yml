@@ -1,4 +1,5 @@
-# This site is opened locally. Leave the public site URL unset.
+url: https://www.kahle.io/isobandf/
+
 template:
   bootstrap: 5
   math-rendering: mathml

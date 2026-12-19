@@ -8,6 +8,9 @@ draw. It returns the same named lists of paths and rings used by
 [**isoband**](https://isoband.r-lib.org/reference/isobands.html). The
 default search concentrates evaluations near the contours.
 
+Watch the [quadtree animation](https://www.kahle.io/isobandf/) or browse
+the [function reference](https://www.kahle.io/isobandf/reference/).
+
 ``` r
 library(isobandf)
 
@@ -91,8 +94,9 @@ box_curve <- isolines_f(box_field, lim, lim, method = "dual", max_depth = 4)
 
 The orange line marks the true corner. All three reconstructions above
 use the same coarse cells and eight bisections per crossed edge. The
-[methods vignette](vignettes/methods.Rmd) compares accuracy and explains
-the algorithms. The [timing vignette](vignettes/timing.Rmd) uses
+[methods vignette](https://www.kahle.io/isobandf/articles/methods.html)
+compares accuracy and explains the algorithms. The [timing
+vignette](https://www.kahle.io/isobandf/articles/timing.html) uses
 **bench** to time all seven methods for two circles and the filled ring
 between them. It shows how the cost of evaluating `f` changes which
 method is fastest.
@@ -111,10 +115,11 @@ min(path$x) - case$singularity[1]
 #> [1] 0.1513158
 ```
 
-The [singularities vignette](vignettes/singularities.Rmd) compares all
-seven methods. It shows how a path can reach a crossing exactly and turn
-onto a different branch, and how a small shift can join two tangent
-disks.
+The [singularities
+vignette](https://www.kahle.io/isobandf/articles/singularities.html)
+compares all seven methods. It shows how a path can reach a crossing
+exactly and turn onto a different branch, and how a small shift can join
+two tangent disks.
 
 ## Function inputs
 
@@ -137,6 +142,12 @@ use level `0.5`. Multiclass labels need a separate indicator for each
 class.
 
 ## Installation and development
+
+Install the development version from GitHub with **pak**.
+
+``` r
+pak::pak("dkahle/isobandf")
+```
 
 From the package directory with an R toolchain installed, run
 

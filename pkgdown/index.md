@@ -72,6 +72,14 @@ The final lines come directly from `curves`.
 <a href="articles/timing.html"><strong>Timing the methods</strong><span>Compare elapsed times for vectorized, expensive and scalar functions.</span></a>
 </div>
 
+## Installation
+
+Install the development version from GitHub with **pak**.
+
+```r
+pak::pak("dkahle/isobandf")
+```
+
 ## Trace a level curve
 
 The default quadtree search starts with a coarse grid and samples more
