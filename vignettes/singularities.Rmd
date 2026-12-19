@@ -36,30 +36,56 @@ regions it encloses.
 
 ## Eight test curves
 
-Each orange circle marks a point where both $f$ and its gradient vanish.
-The blue curves come from exact parametrizations. You can use the same
-cases as the package tests by calling `singular_contours()`.
+The formula under each panel gives $f(x,y)$. The blue curve traces
+$f(x,y)=0$ using an exact parametrization. The orange circle marks the
+origin, where both $f$ and its gradient vanish.
 
 ```{r}
 library(isobandf)
 cases <- singular_contours()
-names(cases)
 ```
 
-```{r gallery, echo=FALSE, fig.alt="Two cusps, tangent parabolas, two transverse crossings, three intersecting lines, a figure eight and tangent circles. Each singular point is at the center of the square."}
-par(mfrow = c(2, 4), mar = c(.35, .4, 1.75, .4), cex = .94)
-for (case in cases) {
+```{r fields, include=FALSE}
+fields <- list(
+  cusp        = function(x, y) y^2 - x^3 / 4,
+  higher_cusp = function(x, y) y^2 - x^5 / 4,
+  tacnode     = function(x, y) y^2 - x^4 / 4,
+  crossing    = function(x, y) x * y,
+  oblique     = function(x, y) (y - x / 2) * (y + x / 4),
+  triple      = function(x, y) x * (y - x / 2) * (y + x / 2),
+  eight       = function(x, y) y^2 - x^2 * (1 - (x / 0.75)^2),
+  circles     = function(x, y) (x^2 + y^2)^2 - (0.75 * x)^2
+)
+```
+
+```{r gallery, echo=FALSE, fig.height=4.8, fig.alt="Two cusps, tangent parabolas, two transverse crossings, three intersecting lines, a figure eight and tangent circles. Each singular point is at the center of the square. The functions are listed below in panel order."}
+par(mfrow = c(2, 4), mar = c(2.2, .4, 1.75, .4), cex = .94)
+stopifnot(identical(names(cases), names(fields)))
+grid <- seq(-1, 1, length.out = 17)
+for (key in names(cases)) {
+  case <- cases[[key]]
+  f <- fields[[key]]
+  stopifnot(isTRUE(all.equal(outer(grid, grid, f), outer(grid, grid, case$f))))
   panel(case$xlim, case$ylim, case$title)
   abline(h = 0, v = 0, col = "#D8E4E3")
   draw_paths(case$reference, lwd = 2.2)
   mark(case)
+  mtext(body(f), side = 1, line = .9, col = teal, cex = .87)
 }
 ```
 
-Each case includes the function, the window $[-1,1]^2$, the contour level,
-the singular point and a reference path in the same `x`, `y`, `id` format
-as one level of `isolines_f()`. You can move all eight singularities by
-passing `offset = c(x, y)`. The window stays fixed.
+Here are the functions in panel order. The names match the entries in
+`cases`, so you can also get the higher cusp directly with
+`cases$higher_cusp$f`.
+
+```{r definitions, ref.label="fields", eval=FALSE}
+```
+
+With `singular_contours(offset = c(a, b))`, each function becomes
+$f(x-a,y-b)$. The singular point moves to $(a,b)$ and the window stays
+fixed at $[-1,1]^2$. Both offsets must lie in $[-1/8,1/8]$. Each case
+also includes the contour level and a reference path in the same
+`x`, `y`, `id` format as one level of `isolines_f()`.
 
 ```{r}
 methods <- c("grid", "triangles", "quadtree", "trace",
@@ -213,7 +239,9 @@ knitr::kable(crossings, digits = 4, col.names = c("Method", "On-grid gap",
 At the original position, `dual` and `triangles` reach the origin exactly.
 Both turn right there. After the shift, only `triangles` turns right.
 The `grid`, `quadtree` and `trace` paths have the same distance and pairing
-in each run, even though their evaluation counts differ.
+in each run, even though their evaluation counts differ. For a comparison
+of evaluation counts and elapsed times, see
+`vignette("timing", package = "isobandf")`.
 
 ## Compare all eight cases
 

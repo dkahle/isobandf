@@ -18,8 +18,9 @@ It returns the same named lists of paths and rings used by
 [**isoband**](https://isoband.r-lib.org/reference/isobands.html).
 The default search concentrates evaluations near the contours.
 
-Watch the [quadtree animation](https://www.kahle.io/isobandf/) or
-browse the [function reference](https://www.kahle.io/isobandf/reference/).
+Start with the [package overview](https://www.kahle.io/isobandf/articles/overview.html),
+watch the [quadtree animation](https://www.kahle.io/isobandf/) or browse
+the [function reference](https://www.kahle.io/isobandf/reference/).
 
 ```{r}
 library(isobandf)
@@ -141,10 +142,11 @@ for (m in c("quadtree","surface_nets","dual")) {
 
 The orange line marks the true corner. All three reconstructions above use
 the same coarse cells and eight bisections per crossed edge.
-The [methods vignette](https://www.kahle.io/isobandf/articles/methods.html) compares accuracy and explains
-the algorithms. The [timing vignette](https://www.kahle.io/isobandf/articles/timing.html) uses **bench**
-to time all seven methods for two circles and the filled ring between them.
-It shows how the cost of evaluating `f` changes which method is fastest.
+The [methods vignette](https://www.kahle.io/isobandf/articles/methods.html)
+illustrates how each algorithm works. The
+[timing vignette](https://www.kahle.io/isobandf/articles/timing.html)
+uses **bench** to compare time, evaluation counts, memory and geometric
+error on smooth curves, cusps, crossings and touching disks.
 
 ## Test cusps, crossings and tangencies
 

@@ -1,0 +1,199 @@
+---
+title: "An overview of isobandf"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{An overview of isobandf}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 6,
+                      fig.height = 4, dpi = 144, out.width = "100%")
+```
+
+If you have a matrix of heights on a rectangular grid, **isoband** can
+trace its contours. If you have a function `f(x, y)`, **isobandf** can
+choose where to evaluate it as it traces the contours. Both packages
+return the same kinds of objects, so you can use the drawing and spatial
+conversion tools in **isoband** with either one.
+
+## Draw two levels and the band between them
+
+Imagine filling two depressions with water. At height 0.4 each pool has
+its own shoreline. At height 1.4 the pools have joined. Which part of the
+land went underwater as the water rose?
+
+```{r}
+library(isobandf)
+
+f <- function(x, y) (x^2 - 1)^2 + 2 * (y - x / 4)^2
+xlim <- c(-1.8, 1.8)
+ylim <- c(-1.2, 1.2)
+h <- c(0.4, 1.4)
+
+curves <- isolines_f(f, xlim, ylim, levels = h, track = TRUE)
+band <- isobands_f(f, xlim, ylim, levels_low = h[1], levels_high = h[2])
+```
+
+`isolines_f()` traces the boundary between values below each level and
+values at or above it. The default level is zero. `isobands_f()` gives us
+the newly submerged land, shown in teal. A band includes its lower
+endpoint and excludes its upper endpoint, so here we get
+$0.4 \le f(x,y) < 1.4$. For several bands, pass a vector of lower
+endpoints and a matching vector of upper endpoints.
+
+Pass both results directly to **isoband**. The viewport sets the coordinate
+ranges, and `units = "native"` tells **grid** to use those coordinates.
+
+```{r shorelines, fig.alt="A teal band bounded by a single outer shoreline at height 1.4 and two separate inner shorelines at height 0.4."}
+library(grid)
+grid.newpage()
+pushViewport(viewport(xscale = xlim, yscale = ylim))
+grid.draw(isoband::isobands_grob(
+  band, units = "native", gp = gpar(fill = "#ACD9CC", col = NA)
+))
+grid.draw(isoband::isolines_grob(
+  curves, units = "native", gp = gpar(col = "#193B5C", lwd = 2)
+))
+popViewport()
+```
+
+## Read the paths and rings
+
+The `isolines` and `isobands` classes both inherit from `iso`. Each object
+is a named list with one entry per requested level or interval, even when
+the search finds no vertices. A band name joins the endpoints with a colon.
+
+```{r}
+class(curves)
+names(curves)
+class(band)
+names(band)
+```
+
+Each entry contains three equal-length vectors. The numeric `x` and `y`
+give the coordinates of successive vertices. The integer `id` groups
+vertices into paths within a level or rings within a band.
+
+```{r}
+low <- as.data.frame(curves[["0.4"]])
+head(low, 3)
+paths <- split(low, low$id)
+vapply(paths, nrow, integer(1))
+table(band[["0.4:1.4"]]$id)
+```
+
+Splitting by `id` keeps the two shorelines separate. Drawing all the rows
+of `low` as one path would add a line between the pools. A closed isoline
+repeats its first vertex at the end. A band ring closes implicitly.
+
+The teal band has **three rings** but **one polygon**. One ring follows
+the outer shoreline and the other two enclose holes. Use
+`isoband::iso_to_sfg()` to group the rings into polygons. It returns a
+list of simple feature geometries, one `MULTILINESTRING` per level or
+one `MULTIPOLYGON` per band.
+
+```{r}
+shorelines <- isoband::iso_to_sfg(curves)
+regions <- isoband::iso_to_sfg(band)
+lengths(shorelines)           # paths at each height
+lengths(regions)              # polygons in each band
+length(regions[[1]][[1]])     # rings in the first polygon
+```
+
+## Inspect the function evaluations
+
+The vertices above approximate the shorelines. To see the locations
+where the search actually evaluated `f`, use `evaluations()`. It reads
+the data frame attached by `track = TRUE` and returns `NULL` when
+tracking is off.
+
+```{r}
+samples <- evaluations(curves)
+head(samples, 3)
+c(locations = nrow(samples), calls = length(unique(samples$batch)))
+table(samples$stage, samples$depth)
+```
+
+`order` numbers the locations and `batch` groups them by call to `f`.
+Each row records the input pair, its `value`, the search `stage` and
+the mesh `depth` when applicable. The default `"quadtree"` method starts
+on a coarse mesh and subdivides cells near either shoreline. Requesting
+both heights together lets the search reuse samples across levels.
+
+### Choose how to call your function
+
+By default, `f` receives paired vectors, so one call can evaluate many
+locations. Both contour functions accept four calling conventions.
+
+| `input` | Example function | Locations per call |
+|:--|:--|:--|
+| `"xy"` (default) | `function(x, y) x^2 + y^2` | One per pair of vector entries |
+| `"data.frame"` | `function(d) d$x^2 + d$y^2` | One per row |
+| `"scalar"` | `function(x, y) x^2 + y^2` | One, as two numbers |
+| `"point"` | `function(p) sum(p^2)` | One, as a vector `c(x, y)` |
+
+Return a numeric or logical value for each location, or a single constant.
+The value at a point should be independent of the other points in its
+batch. Pass extra arguments to your function through `...` and name the
+contour controls such as `input`.
+
+```{r}
+circle <- function(p, radius) sum(p^2) - radius^2
+unit_circle <- isolines_f(circle, xlim, ylim, radius = 1, input = "point")
+names(unit_circle)
+```
+
+## Reproduce a calculation with isoband
+
+On a regular grid, **isoband** expects `z[i, j]` to hold the height at
+`(x[j], y[i])`. Put `y` first in `outer()` so that 91 horizontal positions
+and 61 vertical positions give 61 rows and 91 columns.
+
+```{r}
+n <- c(91, 61)
+x <- seq(xlim[1], xlim[2], length.out = n[1])
+y <- seq(ylim[1], ylim[2], length.out = n[2])
+z <- outer(y, x, function(y, x) f(x, y))
+dim(z)
+```
+
+With `method = "grid"` and its default settings (`refine = 0` and
+`decider = "mean"`), **isobandf** builds this matrix and calls
+**isoband** directly. With tracking off, both comparisons include all
+coordinates, IDs, names and classes.
+
+```{r}
+grid_curves <- isolines_f(f, xlim, ylim, h, method = "grid", n = n)
+grid_band <- isobands_f(f, xlim, ylim, h[1], h[2], method = "grid", n = n)
+
+identical(grid_curves, isoband::isolines(x, y, z, h))
+identical(grid_band, isoband::isobands(x, y, z, h[1], h[2]))
+```
+
+Other methods can place vertices differently while keeping the same
+output structure. If a small loop lies between samples, the search may
+miss it. Increase `min_depth` to start the quadtree on a finer mesh and
+`max_depth` to resolve more detail along the curves.
+
+## Try a curve with a known shape
+
+`singular_contours()` returns eight named test cases. Each pairs a
+function and its window with a level, a singular point and reference
+paths sampled from an exact parametrization. The reference uses the same
+`x`, `y`, `id` structure as one level of `isolines_f()`.
+
+```{r}
+case <- singular_contours(offset = c(0, 1/32))$cusp
+names(case)
+fit <- isolines_f(case$f, case$xlim, case$ylim, case$level, max_depth = 5)
+c(reference_tip = min(case$reference$x), estimated_tip = min(fit[[1]]$x))
+```
+
+Here the tip lies halfway between two sampling rows, so the estimated
+curve stops about 0.15 units short of the tip. See
+`vignette("singularities", package = "isobandf")` for a closer look at
+this cusp and the other cases. For help choosing a method, compare
+accuracy in `vignette("methods", package = "isobandf")` and running times
+in `vignette("timing", package = "isobandf")`.

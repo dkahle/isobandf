@@ -67,9 +67,10 @@ The final lines come directly from `curves`.
 </details>
 
 <div class="guide-links">
+<a href="articles/overview.html"><strong>Package overview</strong><span>Read paths, rings and evaluation logs, then draw the results with isoband.</span></a>
 <a href="articles/methods.html"><strong>Choosing a method</strong><span>See how seven algorithms sample a function and trace its contours.</span></a>
 <a href="articles/singularities.html"><strong>Singularities</strong><span>Compare how each method handles cusps, crossings and tangencies.</span></a>
-<a href="articles/timing.html"><strong>Timing the methods</strong><span>Compare elapsed times for vectorized, expensive and scalar functions.</span></a>
+<a href="articles/timing.html"><strong>Speed, memory and accuracy</strong><span>Measure the time, samples and memory needed for a given level of detail.</span></a>
 </div>
 
 ## Installation

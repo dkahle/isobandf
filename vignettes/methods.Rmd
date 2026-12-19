@@ -9,45 +9,274 @@ vignette: >
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
-                      fig.height = 3.1, dpi = 144, out.width = "100%")
+                      fig.height = 2.6, dpi = 160, out.width = "100%")
+navy <- "#193B5C"
+teal <- "#078071"
+orange <- "#C0531B"
+mesh_col <- "#A7C1C3"
+panel <- function(xlim, ylim, label) {
+  plot.new()
+  plot.window(xlim, ylim, asp = 1, xaxs = "i", yaxs = "i")
+  rect(xlim[1], ylim[1], xlim[2], ylim[2], col = "#F5F8F7", border = NA)
+  title(label, line = .35, col.main = navy, cex.main = 1)
+}
+draw_path <- function(p) {
+  lines(p$x, p$y, col = navy, lwd = 2.2)
+  points(p$x, p$y, col = navy, bg = "white", pch = 21, lwd = 1.5, cex = 1.1)
+}
 ```
 
-Two choices govern the approximation. **Discovery** decides where to
-evaluate the function. **Reconstruction** decides how to connect those
-observations into level curves. The same choices apply to filled bands.
-In a single call the two sides of a shared band boundary reuse the same
-crossings and any refinements.
+Start with the default `method = "quadtree"` when evaluating your function
+is expensive. Try `"grid"` if you can evaluate the whole window cheaply in
+one call. If the search finds the right curve but cuts across sharp corners
+or smooth bends, try `"dual"` for the corners or `"project"` for the bends.
+
+The methods differ in **discovery** (where to evaluate the function)
+and **reconstruction** (how to turn the samples into a path). Both
+`isolines_f()` and `isobands_f()` use these choices. In a single call,
+adjacent bands share the same crossings and refinements.
 
 | Method | Discovery | Reconstruction |
 |:--|:--|:--|
-| `grid` | All lattice points | Marching squares |
-| `triangles` | All lattice points | Marching triangles |
-| `quadtree` | Subdivision, then a walk across any missed edges | Marching squares |
-| `trace` | Edge bisection, then a cell walk | Marching squares |
-| `surface_nets` | Quadtree | Mean crossing position per branch |
-| `dual` | Quadtree | Tangent fit per branch |
-| `project` | Quadtree | Marching squares, then off-grid projection |
+| [`grid`](#grid) | All lattice points | Marching squares |
+| [`triangles`](#triangles) | All lattice points | Marching triangles |
+| [`quadtree`](#quadtree) | Cell subdivision, then a cell walk | Marching squares |
+| [`trace`](#trace) | Edge bisection, then a cell walk | Marching squares |
+| [`surface_nets`](#surface-nets) | Quadtree | Mean crossing position per branch |
+| [`dual`](#dual) | Quadtree | Tangent fit per branch |
+| [`project`](#project) | Quadtree | Marching squares, then off-grid projection |
 
-## Compare the work and the error
+## How the methods work
 
-Consider the circle of radius $\sqrt{0.45}$ on $[-1,1]^2$. Request
-128 intervals on each axis. At this resolution the adaptive methods use a
-fine cell width of $2/128$ wherever they follow a contour. Each method uses
-its default edge refinement. To compare just the reconstructions, pass the
-same `refine` value to all of them.
+For each level, a finite sample is **high** if its value equals or exceeds
+the level and **low** if it falls below. An edge with one high and one low
+endpoint has a crossing. The methods estimate its position by linear
+interpolation. Set `refine` to bisect crossed edges before interpolating.
+It defaults to eight bisections for `dual` and `project`, and zero elsewhere.
+
+### Marching squares (`grid`) {#grid}
+
+`grid` samples a regular lattice of `n` points per axis, or `n = c(nx, ny)`
+for different counts. In a cell with two crossings, marching squares joins
+them with a straight segment called a chord. With the default controls,
+`grid` passes the sample matrix (rows for $y$, columns for $x$) directly to
+[**isoband**](https://isoband.r-lib.org/articles/isoband1.html). See
+`vignette("overview", package = "isobandf")` to reproduce that calculation.
+
+Four crossings allow two pairings. With `decider = "mean"`, the high
+corners belong to the same region if the mean of all four corner values
+is at least the level. With `decider = "asymptotic"`, the test uses the
+saddle value of the bilinear interpolant, following
+[Nielson and Hamann](https://people.eecs.berkeley.edu/~jrs/meshpapers/NielsonHamann.pdf).
+
+### Marching triangles (`triangles`) {#triangles}
+
+`triangles` samples the same lattice and splits each cell along a diagonal.
+Each triangle has either zero or two crossed edges, so the pairing is
+unambiguous. With `refine = 0` the result is the contour of a piecewise
+linear surface. The diagonal can change the path, so its direction
+alternates from cell to cell.
+
+Both methods use the same six samples (green dots) below. The orange
+curve is the exact contour at level $0.75$. The white circles mark the
+vertices of each blue path. Two extra vertices on the diagonals give
+the second path a flat top.
 
 ```{r}
 library(isobandf)
+f <- function(x, y) y * (1 + (x - 1)^2)
+lattice_path <- function(method) {
+  isolines_f(f, c(0, 2), 0:1, levels = 0.75, method = method, n = c(3, 2))[[1]]
+}
+```
+
+```{r lattice, echo=FALSE, fig.height=2.1, fig.alt="Both methods use six samples across two cells. The grid path peaks at the center. Crossings on the two diagonals give the triangular path a flat top."}
+par(mfrow = c(1, 2), mar = c(.2, .35, 1.8, .35))
+for (m in c("grid", "triangles")) {
+  panel(c(-.08, 2.08), c(-.08, 1.08), m)
+  rect(0:1, 0, 1:2, 1, border = mesh_col)
+  if (m == "triangles") lines(c(0, 1, 2), c(0, 1, 0), col = mesh_col)
+  points(expand.grid(x = 0:2, y = 0:1), pch = 16, col = teal)
+  curve(.75 / (1 + (x - 1)^2), 0, 2, add = TRUE, col = orange, lwd = 2.5)
+  draw_path(lattice_path(m))
+}
+```
+
+### Quadtree subdivision (`quadtree`) {#quadtree}
+
+With `min_depth = d`, the quadtree starts with $2^d$ intervals per axis.
+It splits a cell into four children if its corners straddle any requested
+level or a boundary between finite and missing values. It repeats this
+test down to `max_depth`, sampling new corners in batches at each depth.
+
+At the finest resolution, the search follows crossed edges into
+neighboring cells and uses marching squares to connect the crossings.
+This walk can close a gap when a coarse edge crossed the level twice
+but both endpoints were on the same side.
+
+### Following a contour (`trace`) {#trace}
+
+`trace` starts on the same coarse mesh. It bisects crossed edges until
+it locates crossings on the finest lattice. From these starting points
+it walks into adjacent cells, sampling their corners and following the
+marching squares segments. A component needs a starting point for the
+walk to find it. This can save evaluations when the contours are sparse,
+at the cost of more calls to a vectorized function.
+
+Compare the samples for a circle at a final spacing of $2/64$. The
+numbers in parentheses count sample locations. Orange dots mark the
+initial adaptive mesh with eight intervals per axis. The remaining
+samples (green) form a narrower strip with `trace` than with `quadtree`.
+
+```{r}
 lim <- c(-1, 1)
 radial <- function(x, y) x^2 + y^2
+circle <- function(method, min_depth = 3, max_depth = 6) {
+  isolines_f(radial, lim, lim, levels = 0.45, method = method,
+             n = 2^max_depth + 1, min_depth = min_depth, max_depth = max_depth,
+             track = TRUE)
+}
+```
+
+```{r locations, echo=FALSE, fig.alt="The grid samples the whole square. Quadtree subdivision adds finer samples near the circle. Trace follows the same circle with a narrower strip of samples."}
+par(mfrow = c(1, 3), mar = c(.3, .45, 1.8, .45), cex = .96)
+for (m in c("grid", "quadtree", "trace")) {
+  z <- circle(m)
+  s <- evaluations(z)
+  initial <- s$stage == "discover"
+  panel(c(-1.04, 1.04), c(-1.04, 1.04),
+        paste0(m, " (", format(nrow(s), big.mark = ","), ")"))
+  points(s$x, s$y, col = teal, pch = 16, cex = .25)
+  points(s$x[initial], s$y[initial], col = orange, pch = 16, cex = .56)
+  lines(z[[1]]$x, z[[1]]$y, col = navy, lwd = 1.7)
+}
+```
+
+### Surface nets (`surface_nets`) {#surface-nets}
+
+`surface_nets` uses the quadtree search. For each branch in a cell,
+it places a vertex halfway between the two edge crossings. It then
+joins the vertices in neighboring cells, keeping boundary crossings at
+the ends of open curves. A cell with four crossings gets two vertices,
+one per branch. This averaging can round a corner even without any
+additional smoothing.
+
+### Dual contouring (`dual`) {#dual}
+
+`dual` uses the same connections as `surface_nets` but fits a vertex
+to the **tangents** at the crossings. At a sharp corner, each tangent
+can follow a different side of the corner. Their intersection gives
+an estimate of the tip.
+
+Following [Ju, Losasso, Schaefer and Warren](https://people.eecs.berkeley.edu/~jrs/meshpapers/JuLosassoSchaeferWarren.pdf),
+the method estimates a unit normal $n_i$ at each crossing $p_i$ and
+seeks a point $q$ minimizing the sum of squared normal distances
+
+$$
+\sum_i \left[n_i^T(q-p_i)\right]^2.
+$$
+
+For two independent normals, the tangent intersection makes both terms
+zero. The normal estimates use finite differences clipped to the window.
+Nearly parallel tangents, ill-defined gradients, intersections outside
+the cell and branches in a four-crossing cell all trigger a fallback
+to the surface-net point.
+
+To see the difference, measure the distance from the top right corner
+of a rectangle to the nearest returned vertex. All three methods use
+the same cells and eight bisections per crossed edge.
+
+```{r}
+box_field <- function(x, y) pmax(abs(x) - 0.73, abs(y) - 0.64)
+corner <- function(method) {
+  isolines_f(box_field, lim, lim, method = method, max_depth = 3,
+             refine = 8)[[1]]
+}
+choices <- c("quadtree", "surface_nets", "dual")
+corners <- setNames(lapply(choices, corner), choices)
+sapply(corners, function(p) min(sqrt((p$x - 0.73)^2 + (p$y - 0.64)^2)))
+```
+
+```{r corners, echo=FALSE, fig.alt="In the highlighted cell, marching squares connects the two edge crossings. Surface nets uses the midpoint of that segment. Dual contouring puts its vertex at the true corner."}
+par(mfrow = c(1, 3), mar = c(.3, .45, 1.8, .45), cex = .96)
+for (m in names(corners)) {
+  panel(c(.30, .82), c(.27, .79), m)
+  rect(.5, .5, .75, .75, col = "#E0EFEB", border = mesh_col)
+  abline(h = c(.5, .75), v = c(.5, .75), col = mesh_col)
+  lines(c(.30, .73, .73), c(.64, .64, .27), col = orange, lwd = 4.5)
+  if (m != "quadtree") {
+    segments(.5, .64, .73, .5, col = teal, lty = 2, lwd = 1.6)
+    points(c(.5, .73), c(.64, .5), pch = 16, col = teal)
+  }
+  draw_path(corners[[m]])
+}
+```
+
+The dashed green chord in the shaded cell joins the same crossings
+as the first panel. The surface-net vertex lies at its midpoint.
+The tangent fit recovers the orange corner. Dual vertices can still
+shift the boundary of a thin band, so check at a finer resolution if
+nearby branches matter.
+
+### Off-grid projection (`project`) {#project}
+
+`project` starts with quadtree chords and adds vertices between their
+endpoints. From each chord midpoint, it searches perpendicular to the
+chord for a point on the requested level. A successful correction
+replaces one chord with two. The `project_depth` argument sets the
+maximum number of rounds and defaults to two.
+
+Here a quarter circle fits in one cell. The arrows show the correction
+from each old midpoint to the orange arc. Even with accurate edge
+crossings, the original chord misses much of the curve.
+
+```{r}
+quarter <- function(rounds) {
+  isolines_f(radial, 0:1, 0:1, levels = 0.8, method = "project",
+             max_depth = 0, project_depth = rounds)[[1]]
+}
+```
+
+```{r projection, echo=FALSE, fig.alt="One chord spans the quarter circle. The first projection moves its midpoint out to the arc. A second round corrects both new chords, producing four short segments."}
+par(mfrow = c(1, 3), mar = c(.3, .45, 1.8, .45), cex = .96)
+for (d in 0:2) {
+  p <- quarter(d)
+  panel(c(-.06, 1.06), c(-.06, 1.06), paste("project_depth =", d))
+  rect(0, 0, 1, 1, border = mesh_col)
+  angle <- seq(0, pi / 2, length.out = 101)
+  lines(sqrt(.8) * cos(angle), sqrt(.8) * sin(angle), col = orange, lwd = 4)
+  if (d > 0) {
+    i <- seq(2, length(p$x) - 1, by = 2)
+    lines(p$x[-i], p$y[-i], col = teal, lty = 2, lwd = 1.6)
+    # Stop each radial arrow just short of the vertex marker.
+    arrows((p$x[i - 1] + p$x[i + 1]) / 2, (p$y[i - 1] + p$y[i + 1]) / 2,
+           .965 * p$x[i], .965 * p$y[i], col = teal, length = .05, lwd = 1.6)
+  }
+  draw_path(p)
+}
+```
+
+The search uses batched secant iterations inside the original cell,
+at most a quarter of the chord length from its midpoint. It keeps the
+chord when the samples fail to bracket the level monotonically or the
+correction is unreliable. Cells with four crossings keep both original
+chords. Projection preserves the connections found by the mesh, so it
+cannot discover a missing branch.
+
+## Compare the work and the error
+
+Return to the circle of radius $\sqrt{0.45}$ on $[-1,1]^2$ and double
+the resolution to 128 intervals per axis. Our `circle()` function sets
+`n = 129` for the two regular methods to match the finest adaptive cells.
+Each method uses its default edge refinement. To compare just the
+reconstructions, pass the same `refine` value to all of them.
+
+```{r}
 methods <- c("grid", "triangles", "quadtree", "trace",
              "surface_nets", "dual", "project")
 
-circle <- function(method) {
-  isolines_f(radial, lim, lim, levels = 0.45, method = method,
-             n = 129, min_depth = 4, max_depth = 7, track = TRUE)
-}
-results <- setNames(lapply(methods, circle), methods)
+results <- lapply(methods, circle, min_depth = 4, max_depth = 7)
+names(results) <- methods
 ```
 
 For a circle we can find the largest radial error anywhere along each
@@ -75,7 +304,11 @@ compare <- function(result) {
 do.call(rbind, lapply(results, compare))
 ```
 
-`trace` saves locations here but needs more calls than `quadtree`. A
+`grid`, `quadtree` and `trace` give the same maximum error here.
+Projection cuts that error by a factor of about 20, at the cost of
+more than six times as many locations as `quadtree`.
+
+`trace` saves locations but needs more calls than `quadtree`. A
 vectorized model with substantial setup cost per call may favor a single
 `grid` batch. A pointwise model can benefit more from reducing the number
 of locations. Measure both on your function. The table counts work for one
@@ -83,31 +316,7 @@ curve. Dense level sequences can make most cells relevant.
 For elapsed times across all seven methods, see
 `vignette("timing", package = "isobandf")`.
 
-```{r locations, echo=FALSE, fig.alt="The grid samples every location. The quadtree and contour walk sample a sparse region around the same circle."}
-par(mfrow = c(1,3), mar = c(.3,.5,2,.5), xaxs = "i", yaxs = "i")
-for (m in c("grid", "quadtree", "trace")) {
-  z <- results[[m]]
-  s <- evaluations(z)
-  plot(s$x, s$y, axes = FALSE, xlab = "", ylab = "", asp = 1,
-       col = "#2C938E", pch = 16, cex = .21)
-  lines(z[[1]]$x, z[[1]]$y, col = "#132E55", lwd = 1.7)
-  title(paste(m, format(nrow(s), big.mark = ",")), col.main = "#19304A",
-        cex.main = .95, line = .4)
-}
-```
-
 ## What the sampler can miss
-
-A quadtree starts at depth `min_depth`. Each subdivision splits a cell
-into four children. A corner counts as high if its value equals or exceeds
-the requested level. Cells straddling any threshold are subdivided, as are
-transitions into missing data. The final cell walk can cross into a
-neighbor previously thought empty. This closes gaps when two intersections
-on a coarse edge were invisible at its endpoints.
-
-`trace` uses the same initial mesh. It bisects edges whose endpoint
-classifications differ, then follows crossings through adjacent cells at
-`max_depth`. This is a lattice walk. It needs a seed for each component.
 
 A small disk illustrates the discovery problem. The function below gives
 distance to the center. Its value changes by at most the distance between
@@ -124,6 +333,10 @@ sapply(list(ordinary = find_disk(NULL), bounded = find_disk(1)), function(z) {
 })
 ```
 
+The ordinary search misses the disk because all 25 initial samples
+fall outside it. Increasing `min_depth` to 3 would put a sample at the
+center. A Lipschitz bound gives the quadtree another way to find it.
+
 Every point in a cell is within half the diagonal length $r$ of a
 corner. For a function with bound $L$ and corner values ranging from
 $m$ to $M$, the cell values lie in $[m-Lr,M+Lr]$. A quadtree supplied
@@ -138,78 +351,19 @@ a loop inside a single final cell without a crossing. Increase
 use stronger interval information to establish topological guarantees.
 This package makes no such guarantee for arbitrary R callbacks.
 
-## Reconstruction and sharp corners
+Edge refinement can improve crossing positions even for binary decisions.
+It cannot recover a branch that the search missed. Exact-level plateaus
+and tangencies also need care. For example, $x^2$ has no strictly negative
+samples, so its zero set produces no sign change. See
+`vignette("singularities", package = "isobandf")` for more examples.
 
-With `method = "grid"` and the default controls, **isobandf** sends a
-matrix with rows indexed by $y$ and columns indexed by $x$ directly to
-[**isoband**](https://isoband.r-lib.org/articles/isoband1.html).
-For the other methods, a C++ mesh stores requested points, connects
-crossings by shared edge identity and assembles the results by following
-directed arcs. A band has its interior on the left. Window edges and
-missing-data boundaries supply the remaining arcs for clipped polygons.
-Exact-level plateaus and tangencies need care. For example, $x^2$ has
-no strictly negative samples, so its zero set produces no sign change.
+## How paths close
 
-Marching squares connects crossings with chords. With four crossings,
-`decider = "mean"` connects the high corners if the mean of all four
-corners is at least the level. `decider = "asymptotic"` instead uses the
-saddle value of the bilinear interpolant, following
-[Nielson and Hamann](https://people.eecs.berkeley.edu/~jrs/meshpapers/NielsonHamann.pdf).
-`triangles` avoids this choice by dividing every cell along a diagonal.
-Alternating the diagonal direction reduces the preference for one
-orientation. The diagonal still influences the result.
-
-A dual method places a vertex inside a cell and joins it to the vertices
-of adjacent cells. In this two-dimensional implementation a cell with
-two branches gets one representative per branch. Open curves retain
-their boundary crossings. `surface_nets` uses the mean of the two edge
-intersections on each branch. This is a simple surface-net construction
-without an elastic smoothing step.
-
-Following [Ju, Losasso, Schaefer and Warren](https://people.eecs.berkeley.edu/~jrs/meshpapers/JuLosassoSchaeferWarren.pdf),
-`dual` estimates a normal $n_i$ at each crossing $p_i$ and seeks a point
-$q$ minimizing the sum of squared normal distances
-
-$$
-\sum_i \left[n_i^T(q-p_i)\right]^2.
-$$
-
-For two independent normals this is the intersection of two tangent lines.
-We estimate the normals with finite differences clipped to the window.
-Nearly parallel tangents, ill-defined gradients, intersections outside the
-cell and saddle branches use the mean crossing position. This fallback
-avoids a large excursion when the fit is unstable.
-
-```{r}
-box_field <- function(x, y) pmax(abs(x) - 0.73, abs(y) - 0.64)
-corner_error <- function(method) {
-  p <- isolines_f(box_field, lim, lim, method = method, max_depth = 4,
-                  refine = 8)[[1]]
-  min(sqrt((p$x - 0.73)^2 + (p$y - 0.64)^2))
-}
-sapply(c("quadtree", "surface_nets", "dual"), corner_error)
-```
-
-Here the two tangents recover a corner inside a coarse cell. Dual vertices
-can also round narrow features or shift the boundary of a thin band.
-Check the output at a finer resolution if nearby branches matter.
-
-## Edge roots and off-grid projection
-
-`refine` bisects each crossed edge, then interpolates within the remaining
-bracket. It defaults to eight rounds for `dual` and `project`, and zero
-elsewhere. Edge refinement is useful for binary decisions as well as
-smooth functions. It cannot discover additional branches inside a cell.
-
-`project` also predicts the midpoint of each contour chord and seeks a
-point at the requested level along the chord normal. A batched secant
-iteration corrects the prediction inside the original cell, up to a
-quarter of the chord length from the midpoint. The algorithm retains
-the chord when a local monotone bracket or a reliable correction is
-unavailable. Each successful round yields two shorter chords.
-`project_depth` controls the number of rounds. This local predictor and
-corrector uses mesh connectivity throughout. Full numerical continuation
-would also need to identify seeds, trace branches and decide when to stop.
+Outside the default `grid` calculation, a C++ mesh identifies crossings
+by their shared edges and assembles paths by following directed arcs.
+A band has its interior on the left. For bands, adaptive methods sample
+the outer strip of cells so that window edges and missing-data boundaries
+can supply the remaining arcs of clipped polygons.
 
 ## Inspect the evaluation history
 

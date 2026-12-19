@@ -1,4 +1,4 @@
-#quadtree {
+.template-home #quadtree {
   margin: 1.25rem 0;
   font-variant-numeric: tabular-nums;
 }
@@ -85,10 +85,10 @@
   }
 }
 
-/* Keep all three guides one click away on the home page. */
+/* Keep all four guides one click away on the home page. */
 .guide-links {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   margin: 1.5rem 0;
 }
@@ -127,9 +127,25 @@
   .guide-links {
     grid-template-columns: 1fr;
   }
+}
+/* Keep the method name in view when comparing many numeric columns. */
+.template-article table {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 991px) {
   main table.table {
     display: block;
     overflow-x: auto;
-    font-size: .89rem;
+    font-size: .9rem;
+  }
+  main table.table :is(th, td) {
+    padding-inline: .35rem;
+  }
+  main table.table:has(th:nth-child(6)) :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    white-space: nowrap;
+    background-color: var(--bs-body-bg);
+    box-shadow: 2px 0 4px -2px #16385155;
   }
 }

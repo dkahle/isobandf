@@ -9,25 +9,32 @@ vignette: >
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", dpi = 150,
-                      fig.width = 7, fig.height = 4, out.width = "100%")
+                      fig.width = 7.2, fig.height = 4, out.width = "100%")
 ```
 
-How much time does it save to evaluate a function at fewer points?
-A regular grid can send every point to R in one call. A contour walk
-can skip most of those points, but has to call R several times. This
-vignette measures that tradeoff for all seven methods.
+How much work does it take to draw a good contour? A regular grid can
+evaluate thousands of points in one call to R. A contour walk can save
+most of those evaluations. Projection can put more vertices on a curve
+without refining the whole mesh. Which one pays off depends on the cost
+of the function and the detail you need in the picture.
 
-We time two tasks on $[-1, 1]^2$ with the same boundaries. The first
-returns **two circles** with squared radii 0.20 and 0.45. The second
-returns **one filled ring** between those circles. Each timing includes
-sampling the function, finding crossings and assembling the final R object.
-Plotting and logging are outside the timed expression.
+We'll start with two circles, where we can measure error even **between**
+the plotted vertices. Then we'll try a cusp, a crossing and two tangent
+disks. These reveal mistakes that a small error in area or a quick
+running time can hide.
 
 ```{r fields, include=FALSE}
 library(isobandf)
+methods <- c("grid", "triangles", "quadtree", "trace",
+             "surface_nets", "dual", "project")
+lim <- c(-1, 1)
+radii <- sqrt(c(0.20, 0.45))
+px <- 800 / diff(lim)
 
 quadratic <- function(x, y) x^2 + y^2
+```
 
+```{r kernels, include=FALSE}
 rates <- seq(0.25, 8, length.out = 48)
 kernels <- function(x, y) {
   r2 <- x^2 + y^2
@@ -37,76 +44,374 @@ kernels <- function(x, y) {
 }
 ```
 
-```{r tasks, include=FALSE}
-lim <- c(-1, 1)
-radii <- sqrt(c(0.20, 0.45))
-methods <- c("grid", "triangles", "quadtree", "trace",
-             "surface_nets", "dual", "project")
-
-make_task <- function(f, input, geometry) {
-  levels <- f(radii, c(0, 0))
+```{r task, include=FALSE}
+make_task <- function(f, levels, intervals = 128, band = FALSE,
+                      input = "xy", min_depth = 4) {
+  depth <- log2(intervals)
+  stopifnot(depth == floor(depth), depth >= min_depth)
+  force(levels)
   function(method, track = FALSE) {
-    if (geometry == "lines") {
-      isolines_f(f, lim, lim, levels, method = method, input = input,
-                 n = 129, min_depth = 4, max_depth = 7, track = track)
-    } else {
+    if (band) {
       isobands_f(f, lim, lim, levels[1], levels[2], method = method,
-                 input = input, n = 129, min_depth = 4, max_depth = 7,
-                 track = track)
+                 input = input, n = intervals + 1, min_depth = min_depth,
+                 max_depth = depth, track = track)
+    } else {
+      isolines_f(f, lim, lim, levels, method = method, input = input,
+                 n = intervals + 1, min_depth = min_depth,
+                 max_depth = depth, track = track)
     }
   }
 }
 ```
 
+```{r export, include=FALSE}
+export_png <- function(result, file) {
+  grDevices::png(file, width = 800, height = 800)
+  on.exit(grDevices::dev.off())
+  grid::grid.newpage()
+  grid::pushViewport(grid::viewport(xscale = lim, yscale = lim))
+  if (inherits(result, "isolines")) {
+    g <- isoband::isolines_grob(result, units = "native",
+                              label_placer = isoband::label_placer_none())
+  } else {
+    g <- isoband::isobands_grob(result, units = "native",
+                              gp = grid::gpar(fill = "#078071", col = NA))
+  }
+  grid::grid.draw(g)
+  grid::popViewport()
+}
+
+png_time <- function(result) {
+  file <- tempfile(fileext = ".png")
+  on.exit(unlink(file))
+  export_png(result, file)
+  b <- bench::mark(export_png(result, file), iterations = 5,
+                   check = FALSE, memory = FALSE, filter_gc = FALSE)
+  1000 * as.numeric(b$median)
+}
+```
+
 ```{r measure, include=FALSE}
-measure <- function(task, method) {
-  result <- task(method, track = TRUE)
-  samples <- evaluations(result)
-  rings <- unlist(lapply(result, function(p) {
-    split(sqrt(p$x^2 + p$y^2), p$id)
-  }), recursive = FALSE, use.names = FALSE)
-  rings <- rings[order(vapply(rings, mean, numeric(1)))]
-  stopifnot(length(rings) == 2L, all(lengths(rings) >= 3L),
-            max(abs(rings[[1]] - radii[1])) < 2 / 128,
-            max(abs(rings[[2]] - radii[2])) < 2 / 128)
+measure <- function(task, method, score, render) {
+  logged <- task(method, track = TRUE)
+  s <- evaluations(logged)
+  result <- task(method)
+  attr(logged, "evaluations") <- NULL
+  stopifnot(nrow(s) > 0, identical(result, logged))
 
   b <- bench::mark(
-    task(method), check = FALSE, memory = FALSE, filter_gc = FALSE,
-    min_time = 0.1, min_iterations = 15, max_iterations = 200
+    task(method), check = FALSE, memory = capabilities("profmem"),
+    filter_gc = FALSE, min_time = 0.06, min_iterations = 10, max_iterations = 120
   )
   ms <- 1000 * as.numeric(b$time[[1]])
   quartiles <- quantile(ms, c(0.25, 0.75), names = FALSE)
-  data.frame(method, median_ms = 1000 * as.numeric(b$median),
-             q25 = quartiles[1], q75 = quartiles[2], iterations = b$n_itr,
-             locations = nrow(samples), calls = max(samples$batch))
-}
-```
-
-```{r benchmark, include=FALSE}
-compare <- function(geometry) {
-  tasks <- list(
-    Vectorized = make_task(quadratic, "xy", geometry),
-    Kernels = make_task(kernels, "xy", geometry),
-    Scalar = make_task(quadratic, "scalar", geometry)
+  data.frame(
+    method, median_ms = median(ms), q25 = quartiles[1], q75 = quartiles[2],
+    iterations = b$n_itr, locations = nrow(s), calls = max(s$batch),
+    allocated = as.numeric(b$mem_alloc) / 1024,
+    kept = as.numeric(object.size(result)) / 1024,
+    history = as.numeric(object.size(s)) / 1024,
+    png_ms = if (render) png_time(result) else NA_real_,
+    score(result)
   )
-  lapply(tasks, function(task) {
-    do.call(rbind, lapply(methods, function(m) measure(task, m)))
-  })
 }
 
-timings <- list(Circles = compare("lines"), Ring = compare("bands"))
+compare <- function(task, score, render = FALSE) {
+  do.call(rbind, lapply(methods, function(m) measure(task, m, score, render)))
+}
 ```
 
-## Elapsed time
+```{r error, include=FALSE}
+# Squared distance from the origin to the nearest point on each segment.
+nearest2 <- function(x, y) {
+  dx <- diff(x)
+  dy <- diff(y)
+  x <- head(x, -1)
+  y <- head(y, -1)
+  t <- -(x * dx + y * dy) / (dx^2 + dy^2)
+  t[!is.finite(t)] <- 0
+  t <- pmin(1, pmax(0, t))
+  (x + t * dx)^2 + (y + t * dy)^2
+}
 
-The three cases use a vectorized quadratic, a more expensive sum of 48
-kernels and the same quadratic called one point at a time. All three
-produce the same target contours. The methods share a finest cell width
-of $2/128$ and use their default refinements.
+paths <- function(result) {
+  unlist(lapply(result, function(p) split(as.data.frame(p), p$id)),
+         recursive = FALSE, use.names = FALSE)
+}
 
-The points show median milliseconds per call. The horizontal lines span
-the middle half of the measurements. Both panels use the same logarithmic
-scale. Moving left means a shorter wait.
+circle_error <- function(result) {
+  rings <- paths(result)
+  stopifnot(length(rings) == 2L)
+  avg <- vapply(rings, function(p) mean(sqrt(p$x^2 + p$y^2)), numeric(1))
+  rings <- rings[order(avg)]
+  errors <- vapply(1:2, function(i) {
+    p <- rings[[i]]
+    if (inherits(result, "isobands")) p <- rbind(p, p[1, ])
+    stopifnot(nrow(p) >= 4, p$x[1] == tail(p$x, 1), p$y[1] == tail(p$y, 1))
+    r <- sqrt(c(p$x^2 + p$y^2, nearest2(p$x, p$y)))
+    max(abs(r - radii[i]))
+  }, numeric(1))
+  data.frame(error_px = px * max(errors))
+}
+```
+
+```{r smooth, include=FALSE}
+run_smooth <- function(band) {
+  # The two fields share the target radii, with different contour levels.
+  tasks <- list(
+    Vectorized = make_task(quadratic, radii^2, band = band),
+    Kernels = make_task(kernels, kernels(radii, 0), band = band),
+    Scalar = make_task(quadratic, radii^2, band = band, input = "scalar")
+  )
+  lapply(names(tasks), function(case) {
+    compare(tasks[[case]], circle_error, render = case == "Vectorized")
+  }) |> setNames(names(tasks))
+}
+
+timings <- list(Circles = run_smooth(FALSE), Ring = run_smooth(TRUE))
+circles <- timings$Circles$Vectorized
+ring <- timings$Ring$Vectorized
+
+resolution <- do.call(rbind, lapply(c(32, 64, 128), function(n) {
+  z <- if (n == 128) circles else compare(
+    make_task(quadratic, radii^2, intervals = n), circle_error
+  )
+  data.frame(intervals = n, z)
+}))
+```
+
+```{r singular, include=FALSE}
+cusp <- singular_contours(c(0, 1/32))$cusp
+shifted <- singular_contours(c(1, 3) / 64)
+
+gap <- function(result, point) {
+  d2 <- vapply(paths(result), function(p) {
+    min(nearest2(p$x - point[1], p$y - point[2]))
+  }, numeric(1))
+  px * sqrt(min(d2))
+}
+
+crossing_score <- function(result) {
+  p <- result[[1]]
+  bottom <- unique(p$id[p$y == -1])
+  stopifnot(length(bottom) == 1)
+  i <- which(p$id == bottom)
+  end <- setdiff(range(i), which(p$y == -1))
+  stopifnot(length(end) == 1, abs(p$x[end]) == 1 || p$y[end] == 1)
+  side <- if (p$x[end] == -1) "Left" else if (p$x[end] == 1) "Right" else "Top"
+  data.frame(gap_px = gap(result, shifted$crossing$singularity), exit = side)
+}
+
+disk_score <- function(result) {
+  area <- vapply(paths(result), function(p) {
+    i <- seq_len(nrow(p))
+    j <- c(i[-1], 1)
+    sum(p$x[i] * p$y[j] - p$y[i] * p$x[j]) / 2
+  }, numeric(1))
+  exact <- 2 * pi * (3/8)^2
+  data.frame(rings = length(area), area_pct = 100 * abs(sum(area) / exact - 1))
+}
+
+cusp_task <- function(n) make_task(cusp$f, 0, n, min_depth = 3)
+cusp_score <- function(z) data.frame(gap_px = gap(z, cusp$singularity))
+tips <- compare(cusp_task(32), cusp_score, render = TRUE)
+finer <- compare(cusp_task(64), cusp_score)
+crossing <- compare(make_task(shifted$crossing$f, 0, 32, min_depth = 3),
+                    crossing_score)
+disk_task <- function(n) {
+  make_task(shifted$circles$f, c(-Inf, 0), n, band = TRUE, min_depth = 3)
+}
+disks <- compare(disk_task(32), disk_score)
+separate <- compare(disk_task(128), disk_score)
+```
+
+```{r helpers, include=FALSE}
+costs <- function(z, quality, label) {
+  tab <- z[c("method", "median_ms", "locations", "calls", "allocated", "kept")]
+  names(tab) <- c("Method", "Find ms", "Points", "Calls", "R KiB", "Kept KiB")
+  tab[["R KiB"]] <- round(tab[["R KiB"]], 1)
+  tab[["Kept KiB"]] <- round(tab[["Kept KiB"]], 1)
+  tab[["Find ms"]] <- round(tab[["Find ms"]], 3)
+  if (all(is.finite(z$png_ms))) tab[["PNG ms"]] <- round(z$png_ms, 2)
+  tab[[label]] <- quality
+  knitr::kable(tab, row.names = FALSE, format.args = list(big.mark = ","))
+}
+value <- function(z, m, key) z[[key]][match(m, z$method)]
+fmt <- function(x) format(x, big.mark = ",", trim = TRUE)
+ms <- function(z, m, key = "median_ms") sprintf("%.3f", value(z, m, key))
+```
+
+## How much does one call cost?
+
+The function $f(x,y) = x^2 + y^2$ gives us two circles at levels 0.20
+and 0.45. Turn on tracking to count the work, then turn it off for the
+timings.
+
+```{r}
+library(isobandf)
+quadratic <- function(x, y) x^2 + y^2
+lim <- c(-1, 1)
+curves <- isolines_f(quadratic, lim, lim, c(0.20, 0.45), method = "trace",
+                     min_depth = 4, max_depth = 7, track = TRUE)
+s <- evaluations(curves)
+c(points = nrow(s), calls = max(s$batch))
+```
+
+All seven methods use 128 intervals per axis at the finest resolution
+($h=2/128$). Regular methods use `n = 129`. Adaptive methods start with
+16 intervals per axis. Each uses its default refinement, including eight
+bisections per crossed edge for `dual` and `project`.
+
+- **Find ms** is the median time to evaluate the function, locate crossings
+  and return the complete R object with tracking off.
+- **Points** and **Calls** count coordinate pairs and invocations of `f`,
+  respectively. We obtain both from a separate run with `track = TRUE`.
+- **R KiB** is the cumulative allocation recorded by
+  [`bench::mark()`](https://bench.r-lib.org/reference/mark.html) in one
+  untimed run. It excludes native allocations outside R, including the C++
+  mesh containers. It cannot measure peak process memory. A missing value
+  means R was built without memory profiling.
+- **Kept KiB** estimates the size of the returned geometry with
+  [`object.size()`](https://stat.ethz.ch/R-manual/R-devel/library/utils/html/object.size.html).
+  One KiB is 1,024 bytes. The evaluation history would add to this cost.
+- **PNG ms** times a separate task. Starting with an existing result, we
+  create an **isoband** grob and write an 800 by 800 PNG, including opening
+  and closing the device. This time depends on the graphics device and disk.
+- **Error px** is the largest radial deviation across both boundaries.
+  The square $[-1,1]^2$ fills the canvas, so one coordinate unit spans
+  400 pixels. This measures the geometry before stroke width or antialiasing.
+
+### Two circles
+
+```{r lines-cost, echo=FALSE}
+costs(circles, round(circles$error_px, 4), "Error px")
+```
+
+`grid` and `trace` have the same maximum error here. The grid evaluates
+`r fmt(value(circles, "grid", "locations"))` locations in one call.
+The walk evaluates `r fmt(value(circles, "trace", "locations"))` in
+`r value(circles, "trace", "calls")` calls, a
+**`r round(100 * (1 - value(circles, "trace", "locations") / value(circles, "grid", "locations")), 1)`%**
+reduction in points. On this machine the grid took
+**`r ms(circles, "grid")` ms** and the walk took
+**`r ms(circles, "trace")` ms**. With such a cheap vectorized function,
+the cost of managing the search and calling R repeatedly can offset
+much of the saving in arithmetic.
+
+Keeping the history can change the memory comparison. For `grid` the
+evaluation data frame alone occupies about
+`r round(value(circles, "grid", "history"))` KiB, compared with
+`r round(value(circles, "grid", "kept"))` KiB for its geometry. The
+corresponding `trace` log occupies `r round(value(circles, "trace", "history"))` KiB.
+
+### The filled ring
+
+Now call `isobands_f(quadratic, lim, lim, 0.20, 0.45)` with each method
+and the same mesh settings. We score both the inner and the outer edge.
+
+```{r ring-cost, echo=FALSE}
+costs(ring, round(ring$error_px, 4), "Error px")
+```
+
+The adaptive methods sample the outer strip of cells to close any bands
+clipped by the window. This adds
+`r fmt(value(ring, "trace", "locations") - value(circles, "trace", "locations"))`
+points to `trace` even though the ring lies entirely inside the square.
+The regular grid has already sampled the boundary. For the quadtree,
+finding the ring took `r ms(ring, "quadtree")` ms and exporting the
+existing ring took `r ms(ring, "quadtree", "png_ms")` ms. If export
+dominates, a faster search will make little difference to the time
+from function to file.
+
+## How much resolution do you need?
+
+Try 32, 64 and 128 intervals per axis on the same two circles. Read each
+row from left to right to compare search time, evaluation count, memory and
+accuracy. Each panel has its own logarithmic scale. Smaller values lie to
+the left. The vertical dashed line marks a **quarter pixel** of radial error.
+
+```{r cost-quality, echo=FALSE, fig.height=4, fig.alt="Four aligned plots compare elapsed time, evaluations, memory and radial error at three resolutions. Projection reaches a quarter pixel at 32 intervals, while surface nets needs 128."}
+ink <- "#19304A"
+pal <- c("#174879", "#078071", "#C0531B")
+metrics <- c("median_ms", "locations", "allocated", "error_px")
+titles <- c("Find (ms)", "Points", "R KiB", "Error (px)")
+if (any(!is.finite(resolution$allocated)) || any(resolution$allocated <= 0)) {
+  metrics[3] <- "kept"
+  titles[3] <- "Kept KiB"
+}
+layout(matrix(1:4, nrow = 1), widths = c(1.72, 1, 1, 1))
+par(oma = c(2.1, .1, .1, .1), mgp = c(1.8, .35, 0), tcl = -.2,
+    family = "sans", col.axis = "#33495C", cex = .91)
+rows <- rev(seq_along(methods))
+for (j in seq_along(metrics)) {
+  par(mar = c(1.7, if (j == 1) 6.5 else .55, 1.8, .65))
+  x <- resolution[[metrics[j]]]
+  span <- range(x)
+  ticks <- 10^seq(floor(log10(span[1])), ceiling(log10(span[2])))
+  ticks <- ticks[ticks >= span[1]/1.3 & ticks <= span[2]*1.3]
+  if (length(ticks) < 2) {
+    ticks <- sort(c(signif(span, 1), ticks))
+    ticks <- ticks[c(TRUE, diff(log10(ticks)) > .25)]
+  }
+  lab <- ifelse(ticks >= 1000, paste0(ticks / 1000, "k"),
+                format(ticks, trim = TRUE, scientific = FALSE, drop0trailing = TRUE))
+  plot.new()
+  plot.window(span * c(.68, 1.5), c(.5, 7.5), log = "x", yaxs = "i")
+  abline(h = rows + .5, v = ticks, col = "#DEE8E7")
+  if (j == 4) abline(v = .25, lty = 2, col = ink)
+  for (k in seq_along(methods)) {
+    xx <- x[resolution$method == methods[k]]
+    segments(min(xx), rows[k], max(xx), rows[k], col = "#ABC0C3", lwd = 1.8)
+    points(xx, rep(rows[k], 3), pch = c(16, 17, 15), col = pal, cex = 1)
+  }
+  axis(1, at = ticks, labels = lab, tick = FALSE, cex.axis = .83)
+  if (j == 1) axis(2, at = rows, labels = methods, las = 1, tick = FALSE)
+  title(titles[j], col.main = ink, line = .35, cex.main = 1.05)
+}
+par(fig = c(0, 1, 0, 1), mar = rep(0, 4), oma = rep(0, 4), new = TRUE)
+plot.new()
+legend("bottom", paste(c(32, 64, 128), "intervals"), col = pal, pch = c(16, 17, 15),
+       bty = "n", horiz = TRUE, cex = .94, text.col = ink)
+```
+
+Compare methods at a common **error target**. For each one, keep the
+coarsest tested mesh that gets under a quarter pixel. This criterion
+applies to these circles at this output size.
+
+```{r target, echo=FALSE}
+pass <- subset(resolution, error_px < .25)
+chosen <- pass[match(methods, pass$method), ]
+stopifnot(!anyNA(chosen$intervals))
+knitr::kable(chosen[c("method", "intervals", "median_ms", "locations",
+                       "allocated", "error_px")], row.names = FALSE,
+             col.names = c("Method", "Intervals", "Find ms", "Points", "R KiB", "Error px"),
+             digits = c(0, 0, 3, 0, 1, 4), format.args = list(big.mark = ","))
+```
+
+`project` already meets the target at 32 intervals, but the extra
+bisections and projections take `r fmt(value(chosen, "project", "locations"))`
+evaluations. At 64 intervals `trace` meets it with
+`r fmt(value(chosen, "trace", "locations"))`. If you need the tighter
+accuracy of the projected curve, the 32-interval projection has less
+radial error than the 128-interval grid, using about
+`r round(100 * value(chosen, "project", "locations") / value(circles, "grid", "locations"))`%
+as many points. Doubling the image width doubles the pixel error
+for fixed geometry.
+
+## What if evaluating the function is expensive?
+
+Return to 128 intervals. We keep the geometry fixed and change the cost of
+computing each height. The scalar case calls the quadratic once per point.
+The kernel case evaluates 48 exponentials per point in vectorized batches.
+
+```{r show-kernels, ref.label="kernels", eval=FALSE}
+```
+
+This second field increases strictly with squared radius. Its levels are
+`kernels(sqrt(c(0.20, 0.45)), 0)`, so the exact circles are unchanged.
+Interpolation error can still change. We time each complete search again
+with all three inputs. Points show medians and lines cover the middle half
+of the observations. Both panels use the same logarithmic time scale.
 
 ```{r timing-plot, echo=FALSE, fig.alt="Median elapsed time and interquartile ranges for seven methods, comparing vectorized quadratic, vectorized kernels and scalar quadratic inputs for circles and a filled ring."}
 cols <- c(Vectorized = "#174879", Kernels = "#078071", Scalar = "#C0531B")
@@ -150,16 +455,15 @@ legend("top", legend = c("Vectorized quadratic", "48 kernels", "Scalar quadratic
        text.col = "#19304A")
 ```
 
-```{r medians, echo=FALSE, results='asis'}
-for (i in seq_along(timings)) {
-  cases <- timings[[i]]
-  medians <- vapply(cases, function(z) z$median_ms, numeric(length(methods)))
-  tab <- data.frame(Method = methods, medians, check.names = FALSE)
-  cat("\n\n", knitr::kable(tab, format = "html", digits = 3,
-      col.names = c("Method", "Vectorized", "48 kernels", "Scalar"),
-      caption = paste(c("Two circles", "Filled ring")[i],
-                      "in milliseconds per call (median)")), "\n\n")
-}
+```{r medians, echo=FALSE}
+medians <- lapply(timings, function(cases) {
+  vapply(cases, function(z) z$median_ms, numeric(length(methods)))
+})
+knitr::kable(data.frame(methods, medians), digits = 3,
+             col.names = c("Method", "Lines", "Kernels", "Scalar",
+                           "Band", "Kernels", "Scalar"),
+             caption = paste("Median milliseconds for two circles and a filled ring.",
+                             "Each group of three starts with the vectorized quadratic."))
 ```
 
 ```{r ratios, include=FALSE}
@@ -176,95 +480,230 @@ gives **`r ratios["Vectorized"]`** for the vectorized quadratic,
 for the scalar quadratic. A ratio above one favors `trace`. Treat small
 differences cautiously, especially where the timing intervals overlap.
 
-## Where the time goes
+The kernels also change allocation costs. Each vectorized call constructs
+temporary vectors as long as its input.
+`r if (capabilities("profmem")) sprintf("For the two circles, R allocations total %.2f MiB for the grid and %.2f MiB for the walk.", value(timings$Circles$Kernels, "grid", "allocated") / 1024, value(timings$Circles$Kernels, "trace", "allocated") / 1024)`
+With scalar input, one point saved means one fewer call to R.
 
-The following counts come from the separate, tracked runs of the
-vectorized quadratic. Each location is a pair of coordinates. A single
-call to `f` can handle many pairs.
+## What happens at a singularity?
 
-```{r counts, echo=FALSE}
-circles <- timings$Circles$Vectorized
-ring <- timings$Ring$Vectorized
-knitr::kable(data.frame(
-  Method = methods, circles[c("locations", "calls")],
-  ring[c("locations", "calls")]
-), col.names = c("Method", "Circle points", "Circle calls", "Ring points",
-                 "Ring calls"), format.args = list(big.mark = ","))
+These tests use the same window and pixel scale as the circles. Adaptive
+methods start with eight intervals per axis, as in
+`vignette("singularities", package = "isobandf")`. The orange curves in
+the close-ups come from the exact parametrizations. The measurements are
+for the **whole square**, including the portions outside the close-ups.
+
+### A cusp halfway between rows
+
+The first case is $(y-1/32)^2-x^3/4=0$. At 32 intervals both branches
+fit between two rows near the tip. **Gap px** measures the distance
+from the exact tip to the nearest point on any returned segment.
+
+```{r tip-example}
+cusp <- singular_contours(c(0, 1/32))$cusp
+curve <- isolines_f(cusp$f, lim, lim, 0, method = "trace",
+                    min_depth = 3, max_depth = 5)
+min(curve[[1]]$x)  # horizontal distance from the tip at x = 0
 ```
 
-- **Cheap vectorized functions.** A single grid call can be competitive
-  even when it evaluates many more points. Adaptive searches also have to
-  manage visited cells and connect crossings.
-- **Expensive evaluations.** The kernels make each skipped point more
-  valuable. With scalar input, every skipped point also saves an R call.
-  Try `trace` and `quadtree` first in these cases.
-- **Filled bands.** Adaptive methods also sample the outer strip of the
-  window so that open boundaries can be closed. That cost appears even
-  when the ring lies entirely inside the window.
-- **Geometry.** `dual` estimates normals to preserve corners. `project`
-  spends additional evaluations on curvature. Time those methods at the
-  accuracy you need before choosing a resolution.
-
-## Reproduce the comparison
-
-### Keep the curves fixed
-
-```{r show-fields, ref.label="fields", eval=FALSE}
+```{r closeups, include=FALSE}
+navy <- "#193B5C"
+orange <- "#D6722A"
+teal <- "#078071"
+pair <- function() {
+  par(mfrow = c(1, 2), mar = c(1.9, .55, 1.85, .55), cex = .98)
+}
+panel <- function(xlim, ylim, label, z, method) {
+  plot.new()
+  plot.window(xlim, ylim, asp = 1, xaxs = "i", yaxs = "i")
+  usr <- par("usr")
+  rect(usr[1], usr[3], usr[2], usr[4], col = "#F3F7F6", border = NA)
+  title(label, line = .3, col.main = navy, cex.main = 1)
+  note <- sprintf("%.3f ms  /  %s points", value(z, method, "median_ms"),
+                  fmt(value(z, method, "locations")))
+  mtext(note, side = 1, line = .35, col = navy, cex = .9)
+}
+draw_paths <- function(p, ...) {
+  for (i in split(seq_along(p$id), p$id)) lines(p$x[i], p$y[i], ...)
+}
 ```
 
-We use the quadratic twice, first with vectorized inputs and then with
-`input = "scalar"` to measure the cost of one R call per location.
-The third case, `kernels`, does more arithmetic per point while retaining
-vectorization. It increases strictly with squared radius. Evaluating it
-at the target radii gives the levels for the same two circles.
-
-```{r show-tasks, ref.label="tasks", eval=FALSE}
+```{r cusp-detail, echo=FALSE, fig.height=2.6, fig.alt="The blue trace stops far short of the orange tip at 32 intervals. Doubling resolution puts a sample row through the tip, restoring the cusp."}
+pair()
+for (n in c(32, 64)) {
+  z <- if (n == 32) tips else finer
+  panel(c(-.04, .4), 1/32 + c(-.138, .138), paste("trace,", n, "intervals"), z, "trace")
+  mesh <- seq(-1, 1, length.out = n + 1)
+  abline(h = mesh, v = mesh, col = "#CFDEDD")
+  draw_paths(cusp$reference, col = orange, lwd = 4)
+  draw_paths(cusp_task(n)("trace")[[1]], col = navy, lwd = 2)
+}
 ```
 
-The regular methods use $129^2$ points. The adaptive methods start with
-16 intervals per axis and follow crossings at 128 intervals per axis.
-Both have the same finest cell width, $2/128$. Each method keeps its
-default refinement. In particular, `dual` and `project` bisect crossed
-edges up to eight times, and `project` can insert extra vertices.
+```{r tip-costs, echo=FALSE}
+costs(tips, round(tips$gap_px, 2), "Gap px")
+```
 
-**Equal spacing does not imply equal error.** For example, the kernels
-change how well linear interpolation approximates each crossing.
-See `vignette("methods", package = "isobandf")` for a comparison of
-geometric error along the segments.
+The table uses 32 intervals. Even `project`, the most accurate method
+for the circles at this spacing, misses the tip by about
+**`r round(value(tips, "project", "gap_px"))` pixels**. Refining crossings
+along known edges cannot reveal both branches between the rows.
 
-### Time a complete call
+At 64 intervals a row passes through the tip. Here is what that change
+costs, with the original gap repeated for comparison.
 
-A preliminary call warms up the code and records the sampling work. We
-check that each result has two paths or rings near the requested radii.
-The methods can use different vertices and path orderings, so we turn
-off the object equality check in
-[`bench::mark()`](https://bench.r-lib.org/reference/mark.html).
+```{r fine-costs, echo=FALSE}
+knitr::kable(data.frame(methods, finer[c("median_ms", "locations", "calls", "allocated")],
+                        before = tips$gap_px, after = finer$gap_px),
+             col.names = c("Method", "Find ms", "Points", "Calls", "R KiB",
+                           "Gap at 32", "Gap at 64"),
+             digits = c(0, 3, 0, 0, 1, 2, 2), format.args = list(big.mark = ","))
+```
+
+`trace` at 64 intervals reaches the tip with fewer evaluations than `grid`
+at 32. The alignment is favorable here. A different shift can keep the
+tip between rows after subdivision. Reaching the tip also leaves open
+how well a method approximates the rest of the curve.
+
+### A crossing with two possible turns
+
+For $f(x,y)=(x-1/64)(y-3/64)$ the exact zero set consists of two lines.
+At 32 intervals their intersection lies inside one cell. Follow the blue
+path up from the bottom. The other path is green. The gap now measures
+the distance from the intersection to the closest returned segment.
+**Exit** records where the bottom path leaves the square.
+
+```{r cross-detail, echo=FALSE, fig.height=2.7, fig.alt="The bottom branch of a shifted crossing turns left with a square grid and right with a triangulation. The exact branches run straight through."}
+pair()
+for (m in c("grid", "triangles")) {
+  point <- shifted$crossing$singularity
+  panel(point[1] + c(-.16, .16), point[2] + c(-.105, .105),
+         paste(m, "at 32 intervals"), crossing, m)
+  abline(h = (-2:3)/16, v = (-3:3)/16, col = "#CFDEDD")
+  draw_paths(shifted$crossing$reference, col = orange, lwd = 2, lty = 2)
+  fit <- make_task(shifted$crossing$f, 0, 32, min_depth = 3)(m)
+  for (p in paths(fit)) {
+    lines(p$x, p$y, col = if (any(p$y == -1)) navy else teal, lwd = 2.4)
+  }
+  points(point[1], point[2], pch = 21, col = orange, bg = "white", lwd = 1.6)
+}
+```
+
+```{r crossing-costs, echo=FALSE}
+knitr::kable(crossing[c("method", "median_ms", "locations", "calls", "allocated",
+                        "kept", "gap_px", "exit")],
+             col.names = c("Method", "Find ms", "Points", "Calls", "R KiB",
+                           "Kept KiB", "Gap px", "Exit"),
+             digits = c(0, 3, 0, 0, 1, 1, 2, 0), format.args = list(big.mark = ","))
+```
+
+The two regular meshes use the same points. The diagonal used by
+`triangles` brings the path closer to the crossing and changes its exit.
+For an application that follows the vertical line through the intersection,
+**none** of the seven results preserves that continuation. Turning at a
+crossing can still be appropriate for tracing the boundary of a sign region.
+
+### Tangent disks with a narrow bridge
+
+Consider the negative band of `singular_contours(c(1, 3)/64)$circles`.
+The two disks have radius $3/8$ and exclude their point of contact. Check
+both the number of polygon rings and the absolute percentage error in total
+area relative to $2\pi(3/8)^2$.
+
+```{r disk-detail, echo=FALSE, fig.height=2.6, fig.alt="At 32 intervals the quadtree fills a bridge connecting two tangent disks. At 128 intervals the two rings separate. The dashed orange curves show the true boundaries."}
+pair()
+for (n in c(32, 128)) {
+  z <- if (n == 32) disks else separate
+  center <- shifted$circles$singularity
+  panel(center[1] + c(-.24, .24), center[2] + c(-.15, .15),
+         paste("quadtree,", n, "intervals"), z, "quadtree")
+  rings <- paths(disk_task(n)("quadtree"))
+  for (i in seq_along(rings)) {
+    p <- rings[[i]]
+    polygon(p$x, p$y, col = c("#ACD9CC", "#BDD5EC")[i], border = navy, lwd = 1.6)
+  }
+  draw_paths(shifted$circles$reference, col = orange, lty = 2, lwd = 1.7)
+}
+```
+
+```{r disk-costs, echo=FALSE, results='asis'}
+for (n in c(32, 128)) {
+  z <- if (n == 32) disks else separate
+  tab <- z[c("method", "median_ms", "locations", "calls", "allocated", "kept",
+             "rings", "area_pct")]
+  cat("\n\n", knitr::kable(tab, format = "html",
+      caption = paste(n, "intervals per axis"),
+      col.names = c("Method", "Find ms", "Points", "Calls", "R KiB", "Kept KiB",
+                    "Rings", "Area error %"),
+      digits = c(0, 3, 0, 0, 1, 1, 0, 3), format.args = list(big.mark = ",")),
+      "\n\n")
+}
+```
+
+At 32 intervals every method has less than one percent area error, yet
+all return **one** ring. At 128 intervals the contact point is sampled
+and all return **two**. This change costs `trace`
+`r sprintf("%.1f", value(separate, "trace", "locations") / value(disks, "trace", "locations"))`
+times as many points and `grid`
+`r sprintf("%.1f", value(separate, "grid", "locations") / value(disks, "grid", "locations"))`
+times as many. If the two regions need to stay separate, check that
+requirement before ranking methods by speed.
+
+## Reproduce the measurements
+
+The code below produced the tables. For a new application, choose a score
+that matches the feature you want to preserve. Run the same task at two
+or more resolutions and check how much the score changes.
+
+### Specify the inputs
+
+```{r show-fields, ref.label=c("fields", "kernels", "task"), eval=FALSE}
+```
+
+### Time construction and export separately
+
+Each search runs once with the evaluation log and once without it.
+After removing the log we require identical geometry. This also warms up
+the code before benchmarking. Each timing targets 0.06 seconds with
+10 to 120 iterations and includes garbage collection. We disable
+`bench`'s result comparison and check geometry outside the timed runs.
+For the export columns we separately time five PNG writes after a warm-up.
+The two medians describe separate operations.
+
+```{r show-export, ref.label="export", eval=FALSE}
+```
 
 ```{r show-measure, ref.label="measure", eval=FALSE}
 ```
 
-Each combination gets 15 to 200 timed iterations, targeting at least
-0.1 seconds. The summaries include iterations with garbage collection.
-Memory profiling is disabled. The chart and tables are recomputed when
-this vignette is built.
+### Measure deviations along segments
 
-```{r show-benchmark, ref.label="benchmark", eval=FALSE}
+On a segment $a + t d$, $0\le t\le 1$, the smallest radius occurs at
+$t=-a^\mathsf{T}d/(d^\mathsf{T}d)$ clamped to the interval. The largest
+occurs at an endpoint. Evaluate both to catch errors along the chords,
+including the implicit closing segment of a band ring. Splitting each
+level by `id` prevents accidental connections between separate paths.
+
+```{r show-error, ref.label="error", eval=FALSE}
 ```
 
-### Adapt the benchmark
+### Run the comparisons
 
-For many levels, a different resolution or a function with substantial
-setup cost per batch, rerun the comparison on a representative example.
-After running the setup above, you can repeat a single measurement with
+```{r show-smooth, ref.label="smooth", eval=FALSE}
+```
+
+```{r show-singular, ref.label="singular", eval=FALSE}
+```
+
+For example, after defining the helpers above, repeat one method at a finer
+resolution with
 
 ```{r repeat-one, eval=FALSE}
-measure(make_task(quadratic, "xy", "lines"), "trace")
+measure(cusp_task(128), "quadtree", cusp_score, render = TRUE)
 ```
-
-For a different shape, change the levels and replace the radius checks
-with a check appropriate to your geometry.
 
 This build used R `r getRversion()` on `r R.version$platform`,
 **isobandf** `r packageVersion("isobandf")`,
 **isoband** `r packageVersion("isoband")` and
-**bench** `r packageVersion("bench")`.
+**bench** `r packageVersion("bench")`. The numbers are recomputed on each
+build. Compare methods within a build, especially for the shortest calls.

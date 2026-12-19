@@ -16,13 +16,16 @@ repo:
 
 home:
   title: "Contours of bivariate functions in R"
-  description: "Trace level curves and filled regions from a function of two variables. Compare seven methods for accuracy, speed and sampling cost."
+  description: "Trace level curves and filled regions from a function of two variables. Compare seven methods for accuracy, speed, memory and sampling cost."
 
 navbar:
   structure:
-    left: [methods, singularities, timing, reference]
+    left: [overview, methods, singularities, timing, reference]
     right: [github]
   components:
+    overview:
+      text: Overview
+      href: articles/overview.html
     methods:
       text: Methods
       href: articles/methods.html
@@ -36,6 +39,7 @@ navbar:
 articles:
 - title: "Vignettes"
   contents:
+  - overview
   - methods
   - singularities
   - timing
