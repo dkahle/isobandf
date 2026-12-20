@@ -1,7 +1,7 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file. -->
 
-# isobandf
+# isobandf <img src="man/figures/logo.png" align="right" height="139" alt="isobandf hex logo" />
 
 Give **isobandf** a function, a rectangle and the levels you want to
 draw. It returns the same named lists of paths and rings used by

@@ -1,0 +1,46 @@
+defaults:
+  model: gemini-3-pro-image
+  aspect-ratio: "1:1"
+  resolution: "2K"
+  style: |
+    One crisp flat R package sticker with a precise, point-up, regular
+    hexagon, a vertex at top and at bottom, flat vertical left and right
+    sides and pure white outside. Preserve the reference composition.
+    Eight lowercase letters "isobandf" on one line at the bottom.
+images:
+  - name: midnight
+    description: |
+      A dark midnight blue R hex sticker with a narrow cyan border, a
+      very large ivory mathematical italic f with three closely spaced
+      parallel mint, turquoise and azure contour lines tracing the exact
+      f shape. Two tiny patches of quadtree grid with golden dots at the
+      curls. Bold condensed cream "isobandf" below, golden dot on i.
+    sequence:
+      - name: field
+        description: |
+          Edit the reference minimally, keeping the EXACT design. Keep
+          the original hexagon upright with points at 12 and 6 o'clock.
+          Preserve the flat navy field, the cyan inset rim, the beautiful
+          ivory mathematical f, the thin colored contours, the two small
+          patches of grid, and the exact "isobandf" wordmark in their
+          original positions, sizes and colors.
+
+          Extend the golden yellow sample POINTS from the existing two
+          tiny clusters to cover the WHOLE navy field behind and around
+          the f. This one change should be unmistakable at thumbnail size.
+          The idea is an adaptive mathematical sampling lattice. Small,
+          sharply defined solid golden circles, all the same size, about
+          one percent of the hexagon width in diameter. Align the points
+          on an invisible upright Cartesian grid, in precise horizontal
+          rows and vertical columns. Begin with a widely spaced array of
+          dots that reaches all the way out to the left and right margins
+          and the space above the f. Halve the distance between points
+          near the contours along both flanks of the f. Halve it again
+          at the tight turns, crossbar and curls. About 80 to 100 points
+          in total, well separated. Aim for a beautiful open pattern,
+          visibly sparse near the rim and concentrated close to the curves.
+          Leave the two small existing blue mesh patches, but no new
+          connecting lines. The dots should feel like plotted samples,
+          precisely aligned and never randomly scattered. No glow or stars.
+          Keep the lettering, the ivory f itself and the rim unobstructed.
+          No points crowding the package name or outside the hexagon.
