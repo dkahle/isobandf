@@ -7,7 +7,7 @@ make_evaluator <- function(f, input, track, ...) {
 
   evaluate <- function(x, y, stage, depth) {
     value <- switch(input,
-      xy = sample_values(f(x, y, ...), length(x)),
+      xy = sample_xy(f(x, y, ...), length(x)),
       data.frame = sample_values(f(data.frame(x = x, y = y), ...), length(x)),
       point = vapply(seq_along(x), function(i) {
         sample_values(f(c(x[i], y[i]), ...), 1L)
@@ -50,13 +50,30 @@ make_evaluator <- function(f, input, track, ...) {
   list(eval = evaluate, log = log)
 }
 
-sample_values <- function(value, n) {
+# Force the result inside the handler so we never need a trial call to f.
+sample_xy <- function(value, n) {
+  if (n == 1L) return(sample_values(value, n))
+  hint <- '\nFor one point at a time, use `input = "scalar"`.'
+  withCallingHandlers(
+    sample_values(value, n, hint),
+    simpleError = function(e) {
+      msg <- conditionMessage(e)
+      if (msg == gettext("the condition has length > 1", domain = "R") ||
+          grepl("length = [0-9]+.*logical\\(1\\)", msg)) {
+        e$message <- paste0(msg, hint)
+        stop(e)
+      }
+    }
+  )
+}
+
+sample_values <- function(value, n, hint = "") {
   if (!is.numeric(value) && !is.logical(value)) {
     stop("`f` must return numeric or logical values.", call. = FALSE)
   }
   if (length(value) == n) return(as.double(value))
   if (length(value) == 1L) return(rep.int(as.double(value), n))
   expected <- if (n == 1L) "1 value" else paste("1 or", n, "values")
-  stop("`f` must return ", expected, ", got ", length(value), ".",
+  stop("`f` must return ", expected, ", got ", length(value), ".", hint,
        call. = FALSE)
 }

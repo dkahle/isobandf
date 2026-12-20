@@ -49,7 +49,39 @@ test_that("malformed responses are rejected at the callback", {
   e <- make_evaluator(function(x, y) "no", "xy", FALSE)
   expect_error(e$eval(1, 2, "seed", 2L), "numeric or logical")
   e <- make_evaluator(function(x, y) 1:2, "xy", FALSE)
-  expect_error(e$eval(1:3, 1:3, "seed", 2L), "1 or 3 values")
+  expect_error(e$eval(1:3, 1:3, "seed", 2L),
+               '1 or 3 values, got 2.*input = "scalar"')
   e <- make_evaluator(identity, "point", FALSE)
   expect_error(e$eval(1, 2, "seed", 2L), "1 value")
+})
+
+test_that("scalar conditions get a hint without retrying the function", {
+  skip_if(getRversion() < "4.2.0") # Earlier R versions only warned for if.
+  calls <- 0L
+  f <- function(x, y) {
+    calls <<- calls + 1L
+    if (x > 0) x - y else -y
+  }
+  expect_error(isolines_f(f, 0:1, 0:1), 'input = "scalar"')
+  expect_identical(calls, 1L)
+  expect_identical(
+    isolines_f(f, 0:1, 0:1, input = "scalar", max_depth = 3),
+    isolines_f(function(x, y) x - y, 0:1, 0:1, max_depth = 3)
+  )
+})
+
+test_that("scalar logical operators get a hint on the grid", {
+  skip_if(getRversion() < "4.3.0") # Earlier R versions allowed vector inputs.
+  f <- function(x, y) x > 0 && y > 0
+  expect_error(isobands_f(f, 0:1, 0:1, 0, 1, method = "grid", n = 3),
+               'input = "scalar"')
+})
+
+test_that("unrelated errors and other input modes get no scalar hint", {
+  e <- make_evaluator(function(x, y) stop("outside domain"), "xy", FALSE)
+  expect_error(e$eval(1:3, 1:3, "grid", 0L), "^outside domain$")
+  e <- make_evaluator(function(d) 1:2, "data.frame", FALSE)
+  expect_error(e$eval(1:3, 1:3, "grid", 0L), "got 2[.]$")
+  e <- make_evaluator(function(x, y) 1:2, "scalar", FALSE)
+  expect_error(e$eval(1:3, 1:3, "grid", 0L), "got 2[.]$")
 })
