@@ -212,9 +212,41 @@ bar, run `pkgdown::build_site()` from the package directory.
 
 ## Related projects
 
-- [**isoband**](https://isoband.r-lib.org/) computes lines and bands from
-  gridded values. **isobandf** uses its output format and calls it directly
-  for the default regular-grid calculation.
+Use **isobandf** when you have a function and want reusable contour paths
+or polygons. The packages below cover related tasks, from choosing where
+to evaluate a function to drawing the result.
+
+### Contours from sampled values
+
+- [**isoband**](https://isoband.r-lib.org/) computes lines and bands from a
+  rectangular grid. **isobandf** uses the same output format and calls
+  **isoband** directly for `method = "grid"` with the default controls.
+- [**excursions**](https://cran.r-project.org/web/packages/excursions/refman/excursions.html#topic+tricontourmap)
+  provides `tricontourmap()` for values sampled at the vertices of a
+  triangular mesh. It returns contour lines and the regions between them.
+
+### Adaptive searches for level sets
+
+- [**levelSets**](https://cran.r-project.org/web/packages/levelSets/refman/levelSets.html#topic+bdrySearch)
+  explores the region where a function meets or exceeds a threshold.
+  `bdrySearch()` adapts the starting points of successive rays and
+  returns the segments of those rays that lie inside the region.
+- [**KrigInv**](https://cran.r-project.org/web/packages/KrigInv/refman/KrigInv.html#topic+EGI)
+  helps locate level sets when function evaluations are expensive.
+  `EGI()` updates a kriging model to choose where to sample next.
+
+### Plotting functions and data
+
+- [**ContourFunctions**](https://cran.r-project.org/web/packages/ContourFunctions/refman/ContourFunctions.html#topic+cf_func)
+  draws contour plots from a function, a grid or scattered observations.
+  `cf_func()` and `gcf_func()` evaluate a function on a grid for base
+  graphics and **ggplot2**, respectively.
+- [**pracma**](https://cran.r-project.org/web/packages/pracma/refman/pracma.html#topic+ezcontour)
+  provides `ezcontour()` for plotting a function that takes one point
+  `c(x, y)` at a time, like `input = "point"` in **isobandf**.
+- [**ggformula**](https://cran.r-project.org/web/packages/ggformula/refman/ggformula.html#topic+gf_function_contour)
+  provides `gf_function_contour()` to draw contour lines from a vectorized
+  `f(x, y)` on a regular grid.
 - [**ggfunction**](https://github.com/dusty-turner/ggfunction) draws
   functions directly in **ggplot2**, including contour lines and filled
   contours of bivariate functions.
@@ -223,10 +255,3 @@ bar, run `pkgdown::build_site()` from the package directory.
   observed data or a supplied density function.
 - [**ggclassify**](https://github.com/nathaniel-morgan/ggclassify) plots
   classification regions and their decision boundaries in **ggplot2**.
-
-**GitHub topics** · [r-package](https://github.com/topics/r-package) ·
-[contour-plot](https://github.com/topics/contour-plot) ·
-[isolines](https://github.com/topics/isolines) ·
-[isobands](https://github.com/topics/isobands) ·
-[adaptive-sampling](https://github.com/topics/adaptive-sampling) ·
-[quadtree](https://github.com/topics/quadtree)
