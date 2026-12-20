@@ -3,6 +3,15 @@
 
 # isobandf <img src="man/figures/logo.png" align="right" height="139" alt="isobandf hex logo" />
 
+<!-- badges: start -->
+
+[![Lifecycle:
+experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
+[![pkgdown](https://github.com/dkahle/isobandf/actions/workflows/pkgdown.yaml/badge.svg?branch=main)](https://github.com/dkahle/isobandf/actions/workflows/pkgdown.yaml)
+[![License:
+MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/license/mit)
+<!-- badges: end -->
+
 Give **isobandf** a function, a rectangle and the levels you want to
 draw. It returns the same named lists of paths and rings used by
 [**isoband**](https://isoband.r-lib.org/reference/isobands.html). The
@@ -178,3 +187,10 @@ navigation bar, run `pkgdown::build_site()` from the package directory.
   observed data or a supplied density function.
 - [**ggclassify**](https://github.com/nathaniel-morgan/ggclassify) plots
   classification regions and their decision boundaries in **ggplot2**.
+
+**GitHub topics** · [r-package](https://github.com/topics/r-package) ·
+[contour-plot](https://github.com/topics/contour-plot) ·
+[isolines](https://github.com/topics/isolines) ·
+[isobands](https://github.com/topics/isobands) ·
+[adaptive-sampling](https://github.com/topics/adaptive-sampling) ·
+[quadtree](https://github.com/topics/quadtree)
