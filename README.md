@@ -5,6 +5,7 @@
 
 <!-- badges: start -->
 
+[![R-CMD-check](https://github.com/dkahle/isobandf/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/dkahle/isobandf/actions/workflows/R-CMD-check.yaml)
 [![Lifecycle:
 experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![pkgdown](https://github.com/dkahle/isobandf/actions/workflows/pkgdown.yaml/badge.svg?branch=main)](https://github.com/dkahle/isobandf/actions/workflows/pkgdown.yaml)
@@ -150,6 +151,43 @@ whose values are independent of batch size. Non-finite values mask cells
 that touch them. For a binary classifier, return a logical vector and
 use level `0.5`. Multiclass labels need a separate indicator for each
 class.
+
+## How the results are checked
+
+The tests compare the results with established contouring software on
+random surfaces. The surfaces include plateaus, missing values and
+samples exactly on a level, in windows with different units and
+distances from zero.
+
+The main comparison is with **isoband**. When `"quadtree"` or `"trace"`
+searches every cell, its lines and filled regions must match those of
+**isoband** edge for edge. When either starts from a coarse mesh, each
+piece it finds must still be a complete piece of the **isoband** result.
+
+| Reference | What must agree with it |
+|:---|:---|
+| **isoband** | Lines and regions from `"quadtree"` and `"trace"`, and the areas of the polygons built by `iso_to_sfg()` |
+| `contourLines()` in base R | Lines from `"triangles"` and from `decider = "asymptotic"` |
+| **contourpy** and **matplotlib** in Python | Lines and regions from `"quadtree"` and `"triangles"` |
+| Direct calculation in R, one cell at a time | Lines and regions from `"grid"`, `"triangles"`, `"surface_nets"`, `"dual"` and `"project"` |
+| Known curves and areas | Circles, corners, cusps, crossings and tangent disks |
+
+The tests use 40 surfaces per comparison by default and 1,000 on GitHub,
+where R CMD check runs on Linux, macOS and Windows. After changing the
+C++ code, try more surfaces with
+
+``` r
+Sys.setenv(ISOBANDF_SEEDS = "1:1000")
+testthat::test_local(filter = "reference")
+```
+
+To include the Python comparison, set `ISOBANDF_PYTHON` to the path of a
+Python interpreter with **contourpy** and **matplotlib** installed. A
+failed comparison lists the seeds of the surfaces that differ.
+
+These tests check how the package turns samples into contours. They
+cannot tell you whether your mesh is fine enough to find every piece of
+a contour.
 
 ## Installation and development
 
