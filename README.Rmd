@@ -255,3 +255,8 @@ to evaluate a function to drawing the result.
   observed data or a supplied density function.
 - [**ggclassify**](https://github.com/nathaniel-morgan/ggclassify) plots
   classification regions and their decision boundaries in **ggplot2**.
+
+## Acknowledgments
+
+This work was supported in part by a grant of access to OpenAI models
+through the ChatGPT for Academic Researchers program.
