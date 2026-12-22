@@ -13,7 +13,7 @@
 #' @param levels Numeric vector of contour heights. Defaults to the zero set.
 #' @param levels_low,levels_high Numeric vectors of band endpoints. A single
 #'   endpoint is recycled and reversed pairs are swapped. Use `-Inf` or `Inf`
-#'   for an unbounded interval.
+#'   for an unbounded interval. Equal endpoints give an empty band.
 #' @param ... Extra arguments passed to `f`. Specify all controls after
 #'   `...` by name.
 #' @param method Sampling and reconstruction strategy. See Details.
@@ -71,6 +71,12 @@
 #' components, `max_depth` to improve the path resolution, and `refine` to
 #' locate individual crossings more accurately. Tangencies without a sign
 #' change can be missed. All requested levels share one cache.
+#'
+#' If samples equal a level exactly, as on a plateau, rings may touch.
+#' [isoband::iso_to_sfg()] can then stop with an error or return invalid
+#' polygons. Lower both endpoints of the band slightly to avoid this. With
+#' `"dual"` and `"project"`, the edges of a band can also cross on a coarse
+#' mesh. Increase `max_depth` to separate them.
 #'
 #' @returns An `isolines` or `isobands` object inheriting from `iso`.
 #'   Each requested level or interval has a named list entry with numeric
@@ -172,10 +178,12 @@ contours <- function(evaluator, xlim, ylim, low, high, method,
     z <- evaluator$eval(rep(x, each = length(y)), rep(y, times = length(x)),
                         "grid", NA_integer_)
     dim(z) <- c(length(y), length(x))
-    out <- if (bands) {
-      isoband::isobands(x, y, z, low, high)
+    if (bands) {
+      out <- isoband::isobands(x, y, z, low, high)
+      # isoband can return rings of zero area for an empty interval.
+      out[low == high] <- list(list(x = double(), y = double(), id = integer()))
     } else {
-      isoband::isolines(x, y, z, low)
+      out <- isoband::isolines(x, y, z, low)
     }
   } else {
     out <- contours_cpp(evaluator$eval, x, y, low, as.double(high),

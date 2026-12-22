@@ -43,7 +43,10 @@ inline std::vector<XY> normals(Samples& samples, const std::vector<XY>& points,
 // the surface-net point, which is always inside the cell.
 inline XY dual_point(XY a, XY b, XY u, XY v, XY lo, XY hi) {
   double det = u.x * v.y - u.y * v.x;
-  if (std::abs(det) > 1e-5) {
+  // Scale the cell to a square first so the axis units do not matter.
+  double r = (hi.y - lo.y) / (hi.x - lo.x);
+  double size = std::hypot(u.x, r * u.y) * std::hypot(v.x, r * v.y);
+  if (r * std::abs(det) > 1e-5 * size) {
     double t = (v.x * (b.x - a.x) + v.y * (b.y - a.y)) / det;
     XY p = {a.x - t * u.y, a.y + t * u.x};
     if (p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y)

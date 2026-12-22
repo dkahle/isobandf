@@ -261,7 +261,9 @@ at most a quarter of the chord length from its midpoint. It keeps the
 chord when the samples fail to bracket the level monotonically or the
 correction is unreliable. Cells with four crossings keep both original
 chords. Projection preserves the connections found by the mesh, so it
-cannot discover a missing branch.
+cannot discover a missing branch. As with `dual`, the two edges of a thin
+band can cross on a coarse mesh. Check at a finer resolution if you need
+valid polygons.
 
 ## Compare the work and the error
 

@@ -63,9 +63,6 @@ inline std::vector<std::vector<XY>> project(
       // Require a monotone bracket to avoid jumping between nearby branches.
       if (!((a < z && z < b) || (b < z && z < a))) continue;
       if (!(std::min(a, b) < level && level < std::max(a, b))) continue;
-      p.tolerance = std::max(std::abs(b * 1e-12 - a * 1e-12), 32 * eps * std::abs(level));
-      p.residual = z - level;
-      if (std::abs(p.residual) <= p.tolerance) continue;
       const Sample& end = samples[(z < level) == (a > z) ? p.left : p.right];
       XY m = samples[p.mid].point;
       p.direction = {end.point.x - m.x, end.point.y - m.y};
@@ -75,6 +72,13 @@ inline std::vector<std::vector<XY>> project(
       double size = std::max(dx, dy);
       double scale = std::max(std::abs(m.x) * (dx / size), std::abs(m.y) * (dy / size));
       p.min_step = 8 * eps * scale / size;
+      // Far from the origin that rounding also limits how closely f can
+      // match the level. A tighter tolerance would reject good corrections.
+      p.tolerance = std::max({std::abs(b * 1e-12 - a * 1e-12),
+                              std::abs(end.value * p.min_step - z * p.min_step),
+                              32 * eps * std::abs(level)});
+      p.residual = z - level;
+      if (std::abs(p.residual) <= p.tolerance) continue;
       p.previous = end.value - level;
       p.current = p.mid;
     }

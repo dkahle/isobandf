@@ -22,6 +22,25 @@ test_that("normal projection reduces the error between contour vertices", {
   expect_false(anyDuplicated(log[c("x", "y")]) > 0)
 })
 
+test_that("projection is as accurate far from the origin", {
+  # The circle of radius 0.6 around the center of each window.
+  radial_error <- function(center, half) {
+    f <- function(x, y) ((x - center) / half)^2 + (y / half)^2
+    p <- isolines_f(f, center + c(-half, half), c(-half, half), 0.36,
+                    method = "project")[[1]]
+    x <- (p$x - center) / half
+    y <- p$y / half
+    middle <- sqrt((x[-1] + x[-length(x)])^2 + (y[-1] + y[-length(y)])^2) / 2
+    max(abs(c(sqrt(x^2 + y^2), middle) - 0.6))
+  }
+  # Two rounds of halving leave a sixteenth of the error of the first chord,
+  # which is at most the diagonal of a cell.
+  expected <- 0.6 * (1 - cos(asin(sqrt(2) / 256 / 0.6) / 4))
+  expect_lt(radial_error(0, 1), expected)
+  expect_lt(radial_error(2005, 15), expected)
+  expect_lt(radial_error(-97, 1), expected)
+})
+
 test_that("projection keeps straight segments and skips invalid predictors", {
   line <- function(f, depth) {
     isolines_f(f, 0:1, 0:1, method = "project", project_depth = depth,

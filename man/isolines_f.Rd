@@ -90,7 +90,7 @@ supplies two numbers per call. \code{"point"} supplies a length-two vector
 
 \item{levels_low, levels_high}{Numeric vectors of band endpoints. A single
 endpoint is recycled and reversed pairs are swapped. Use \code{-Inf} or \code{Inf}
-for an unbounded interval.}
+for an unbounded interval. Equal endpoints give an empty band.}
 }
 \value{
 An \code{isolines} or \code{isobands} object inheriting from \code{iso}.
@@ -137,6 +137,12 @@ function. Increase \code{min_depth} to find small or closely spaced
 components, \code{max_depth} to improve the path resolution, and \code{refine} to
 locate individual crossings more accurately. Tangencies without a sign
 change can be missed. All requested levels share one cache.
+
+If samples equal a level exactly, as on a plateau, rings may touch.
+\code{\link[isoband:iso_to_sfg]{isoband::iso_to_sfg()}} can then stop with an error or return invalid
+polygons. Lower both endpoints of the band slightly to avoid this. With
+\code{"dual"} and \code{"project"}, the edges of a band can also cross on a coarse
+mesh. Increase \code{max_depth} to separate them.
 }
 \examples{
 f <- function(x, y) x^2 + y^2

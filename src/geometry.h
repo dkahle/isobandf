@@ -42,11 +42,9 @@ class Vertices {
     for (int r = 0; r < rounds; ++r) {
       bool pending = false;
       for (size_t i = 0; i < crossings.size(); ++i) {
+        // Even if b lies on the level, f may be flat there and the boundary
+        // of the high region closer to a.
         const Crossing& c = crossings[i];
-        if (samples[c.b].value == c.level) {
-          mid[i] = -1;
-          continue;
-        }
         XY a = samples[c.a].point, b = samples[c.b].point;
         XY m = {a.x + (b.x - a.x) / 2, a.y + (b.y - a.y) / 2};
         if (m == a || m == b) {

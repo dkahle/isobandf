@@ -17,6 +17,20 @@ test_that("dual contouring recovers corners inside cells", {
   expect_equal(sum(signed_ring_areas(shape[[1]])), 4 * 0.73 * 0.64)
 })
 
+test_that("dual contouring recovers a tilted corner in any units", {
+  # Two perpendicular sides meet at (0.4, 0.3), rotated by 0.6 radians.
+  turn <- cbind(c(cos(0.6), sin(0.6)), c(-sin(0.6), cos(0.6)))
+  tip <- turn %*% c(0.4, 0.3)
+  for (unit in 10^c(-6, 0, 6)) {
+    f <- function(x, y) {
+      p <- cbind(x, y / unit) %*% turn
+      pmax(p[, 1] - 0.4, p[, 2] - 0.3)
+    }
+    p <- isolines_f(f, c(-1, 1), c(-1, 1) * unit, method = "dual", max_depth = 4)[[1]]
+    expect_lt(min(sqrt((p$x - tip[1])^2 + (p$y / unit - tip[2])^2)), 1e-9)
+  }
+})
+
 test_that("regular triangulation resolves a saddle using its diagonal", {
   f <- function(x, y) (x - 0.5) * (y - 0.5)
   triangular <- isolines_f(f, 0:1, 0:1, 0, method = "triangles", n = 2)[[1]]
@@ -56,8 +70,10 @@ test_that("bisection sharpens continuous and binary boundaries", {
     }
     smooth <- function(x, y) x^2
     step <- function(x, y) x^2 >= 0.5
+    capped <- function(x, y) pmin(x^2, 0.5) # flat exactly at the level
     expect_lt(error(smooth, 10), error(smooth, 0) / 1e4)
     expect_lt(error(step, 10), 1 / (8 * 2^10))
+    expect_lt(error(capped, 10), 1 / (8 * 2^10))
   }
 })
 
@@ -81,4 +97,16 @@ test_that("mask pinches and zero width bands do not produce self-touching rings"
   expect_equal(sort(unname(signed_ring_areas(b))), c(-4, 15))
   zero <- isobands_f(function(x, y) -x^2, c(-1, 1), c(-1, 1), 0, Inf)
   expect_length(zero[[1L]]$id, 0L)
+})
+
+test_that("a band with equal endpoints is empty for every method", {
+  ends <- c(-Inf, 1, 1.3, Inf)
+  for (method in contour_methods) {
+    b <- isobands_f(function(x, y) x + y, 0:1, 0:1, c(ends, 1), c(ends, 1.3),
+                    method = method, n = 5, max_depth = 2)
+    expect_identical(names(b), c("-Inf:-Inf", "1:1", "1.3:1.3", "Inf:Inf", "1:1.3"))
+    expect_identical(unique(unname(unclass(b)[1:4])),
+                     list(list(x = double(), y = double(), id = integer())))
+    expect_equal(sum(signed_ring_areas(b[[5]])), (1 - 0.7^2) / 2)
+  }
 })
