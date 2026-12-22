@@ -48,9 +48,11 @@
 #' * `"trace"` bisects straddling edges of the initial mesh, then walks
 #'   from those seeds to adjacent cells at the final resolution. This can
 #'   save evaluations at the cost of more calls to a vectorized function.
-#' * `"grid"` evaluates a regular lattice. With `refine = 0` it delegates
-#'   directly to [isoband::isolines()] or [isoband::isobands()] when
-#'   `decider = "mean"`.
+#' * `"grid"` evaluates a regular lattice. With `refine = 0` and
+#'   `decider = "mean"` it normally calls [isoband::isolines()] or
+#'   [isoband::isobands()]. If arithmetic could overflow, rounding could
+#'   change a saddle decision, or a mask could pinch a ring, isobandf
+#'   traces the same samples itself. Path order and IDs may then differ.
 #' * `"triangles"` uses a regular lattice with alternating diagonals and
 #'   linearly interpolates within each triangle.
 #' * `"surface_nets"` joins the mean crossing positions of neighboring
@@ -74,9 +76,10 @@
 #'
 #' If samples equal a level exactly, as on a plateau, rings may touch.
 #' [isoband::iso_to_sfg()] can then stop with an error or return invalid
-#' polygons. Lower both endpoints of the band slightly to avoid this. With
-#' `"dual"` and `"project"`, the edges of a band can also cross on a coarse
-#' mesh. Increase `max_depth` to separate them.
+#' polygons. Lowering both endpoints slightly can help if the application
+#' permits it. With `"dual"` and `"project"`, the edges of a thin band can
+#' also cross. If valid polygons are essential, try `"quadtree"`, increase
+#' `max_depth` and check the resulting polygons.
 #'
 #' @returns An `isolines` or `isobands` object inheriting from `iso`.
 #'   Each requested level or interval has a named list entry with numeric
@@ -172,13 +175,22 @@ contours <- function(evaluator, xlim, ylim, low, high, method,
   x <- make_axis(xlim, n[1], "xlim")
   y <- make_axis(ylim, n[2], "ylim")
   bands <- !is.null(high)
+  run_mesh <- function(evaluate) {
+    contours_cpp(evaluate, x, y, low, as.double(high),
+                 method, min_depth, max_depth, refine,
+                 as.double(lipschitz), project_depth, decider == "asymptotic")
+  }
   if (!length(low)) {
     out <- list()
   } else if (method == "grid" && refine == 0L && decider == "mean") {
     z <- evaluator$eval(rep(x, each = length(y)), rep(y, times = length(x)),
                         "grid", NA_integer_)
     dim(z) <- c(length(y), length(x))
-    if (bands) {
+    if (grid_needs_mesh_cpp(z, low, as.double(high))) {
+      # The native mesh visits the same grid in a different order.
+      # Reuse the samples without calling f or logging them again.
+      out <- run_mesh(function(xx, yy, ...) z[cbind(match(yy, y), match(xx, x))])
+    } else if (bands) {
       out <- isoband::isobands(x, y, z, low, high)
       # isoband can return rings of zero area for an empty interval.
       out[low == high] <- list(list(x = double(), y = double(), id = integer()))
@@ -186,9 +198,7 @@ contours <- function(evaluator, xlim, ylim, low, high, method,
       out <- isoband::isolines(x, y, z, low)
     }
   } else {
-    out <- contours_cpp(evaluator$eval, x, y, low, as.double(high),
-                        method, min_depth, max_depth, refine,
-                        as.double(lipschitz), project_depth, decider == "asymptotic")
+    out <- run_mesh(evaluator$eval)
   }
   labels <- if (bands && length(low)) paste0(low, ":", high) else low
   out <- structure(out, names = labels,

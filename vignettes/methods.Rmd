@@ -59,7 +59,7 @@ It defaults to eight bisections for `dual` and `project`, and zero elsewhere.
 `grid` samples a regular lattice of `n` points per axis, or `n = c(nx, ny)`
 for different counts. In a cell with two crossings, marching squares joins
 them with a straight segment called a chord. With the default controls,
-`grid` passes the sample matrix (rows for $y$, columns for $x$) directly to
+`grid` normally passes the sample matrix (rows for $y$, columns for $x$) to
 [**isoband**](https://isoband.r-lib.org/articles/isoband1.html). See
 `vignette("overview", package = "isobandf")` to reproduce that calculation.
 
@@ -68,6 +68,11 @@ corners belong to the same region if the mean of all four corner values
 is at least the level. With `decider = "asymptotic"`, the test uses the
 saddle value of the bilinear interpolant, following
 [Nielson and Hamann](https://people.eecs.berkeley.edu/~jrs/meshpapers/NielsonHamann.pdf).
+Both rules connect the high corners at an exact tie. If rounding could
+change the mean decision, **isobandf** reuses the grid and compares the
+sampled values exactly. It also handles the grid itself when the heights
+could cause overflow or a mask leaves two valid cells touching only at
+one corner. None of these cases requires another call to the function.
 
 ### Marching triangles (`triangles`) {#triangles}
 
@@ -256,14 +261,19 @@ for (d in 0:2) {
 }
 ```
 
-The search uses batched secant iterations inside the original cell,
-at most a quarter of the chord length from its midpoint. It keeps the
-chord when the samples fail to bracket the level monotonically or the
-correction is unreliable. Cells with four crossings keep both original
-chords. Projection preserves the connections found by the mesh, so it
-cannot discover a missing branch. As with `dual`, the two edges of a thin
-band can cross on a coarse mesh. Check at a finer resolution if you need
-valid polygons.
+The search samples the midpoint and two points on its normal, each at
+most a quarter of the chord length away and inside the cell. The three
+heights must strictly increase or decrease, with the requested level
+strictly between the outer heights. The solver then takes up to six
+secant steps. If coordinate rounding limits progress, it uses the two
+most recent heights to estimate how far the root is from the candidate.
+An unreliable correction leaves the chord in place. Cells with four
+crossings keep both original chords.
+
+Projection preserves the connections found by the mesh, so it cannot
+discover a missing branch. As with `dual`, the two edges of a thin band
+can cross, even after increasing the resolution. For thin bands, try
+`quadtree` and check polygon validity after conversion.
 
 ## Compare the work and the error
 

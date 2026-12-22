@@ -52,6 +52,17 @@ test_that("projection keeps straight segments and skips invalid predictors", {
   expect_identical(line(masked, 2), line(masked, 0))
 })
 
+test_that("a missing value at the root invalidates a tentative correction", {
+  origin <- 2^40
+  f <- function(x, y) {
+    h <- (y - origin) - 0.5 - 0.5 * x * (1 - x)
+    ifelse(x == 0.5 & h == 0, NA_real_, h + 8000 * pmax(h, 0)^3)
+  }
+  p <- isolines_f(f, 0:1, origin + 0:1, method = "project",
+                  max_depth = 0, project_depth = 1)[[1]]
+  expect_equal(p$y - origin, c(0.5, 0.5))
+})
+
 test_that("adjacent projected bands share exactly the same contour", {
   f <- function(x, y) x^2 + y^2
   lim <- c(-1.5, 1.5)

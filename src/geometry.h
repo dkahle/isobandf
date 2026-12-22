@@ -4,6 +4,7 @@
 #include "mesh.h"
 #include "dual.h"
 #include "projection.h"
+#include "saddle.h"
 #include <map>
 #include <tuple>
 
@@ -250,21 +251,11 @@ class Marcher {
   const Mesh& mesh;
   bool asymptotic;
 
-  // Compare the two diagonal products of a shifted bilinear interpolant.
-  // Rescale before multiplying to avoid overflow on large finite inputs.
   bool connects_high(const int* v, double level) const {
-    if (!asymptotic) {
-      double center = 0;
-      for (int k = 0; k < 4; ++k) center += samples[v[k]].value / 4;
-      return center >= level;
-    }
-    double z[4], scale = std::abs(level);
-    for (int k = 0; k < 4; ++k)
-      scale = std::max(scale, std::abs(samples[v[k]].value));
-    for (int k = 0; k < 4; ++k)
-      z[k] = samples[v[k]].value / scale - level / scale;
-    double det = z[0] * z[2] - z[1] * z[3];
-    return samples[v[0]].value >= level ? det >= 0 : det <= 0;
+    int k = samples[v[0]].value >= level ? 0 : 1;
+    return saddle_high(samples[v[k]].value, samples[v[k + 1]].value,
+                       samples[v[k + 2]].value, samples[v[(k + 3) % 4]].value,
+                       level, asymptotic);
   }
 
   // The edges of a cell are in counterclockwise order.

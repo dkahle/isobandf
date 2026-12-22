@@ -6,6 +6,13 @@
 #include <R_ext/Visibility.h>
 
 // contours.cpp
+bool grid_needs_mesh_cpp(cpp11::doubles_matrix<> z, cpp11::doubles low, cpp11::doubles high);
+extern "C" SEXP _isobandf_grid_needs_mesh_cpp(SEXP z, SEXP low, SEXP high) {
+  BEGIN_CPP11
+    return cpp11::as_sexp(grid_needs_mesh_cpp(cpp11::as_cpp<cpp11::decay_t<cpp11::doubles_matrix<>>>(z), cpp11::as_cpp<cpp11::decay_t<cpp11::doubles>>(low), cpp11::as_cpp<cpp11::decay_t<cpp11::doubles>>(high)));
+  END_CPP11
+}
+// contours.cpp
 cpp11::writable::list contours_cpp(cpp11::function evaluate, cpp11::doubles x, cpp11::doubles y, cpp11::doubles low, cpp11::doubles high, std::string method, int min_depth, int max_depth, int refine, double lipschitz, int project_depth, bool asymptotic);
 extern "C" SEXP _isobandf_contours_cpp(SEXP evaluate, SEXP x, SEXP y, SEXP low, SEXP high, SEXP method, SEXP min_depth, SEXP max_depth, SEXP refine, SEXP lipschitz, SEXP project_depth, SEXP asymptotic) {
   BEGIN_CPP11
@@ -15,7 +22,8 @@ extern "C" SEXP _isobandf_contours_cpp(SEXP evaluate, SEXP x, SEXP y, SEXP low, 
 
 extern "C" {
 static const R_CallMethodDef CallEntries[] = {
-    {"_isobandf_contours_cpp", (DL_FUNC) &_isobandf_contours_cpp, 12},
+    {"_isobandf_contours_cpp",        (DL_FUNC) &_isobandf_contours_cpp,        12},
+    {"_isobandf_grid_needs_mesh_cpp", (DL_FUNC) &_isobandf_grid_needs_mesh_cpp,  3},
     {NULL, NULL, 0}
 };
 }

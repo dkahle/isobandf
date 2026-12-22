@@ -72,11 +72,8 @@ inline std::vector<std::vector<XY>> project(
       double size = std::max(dx, dy);
       double scale = std::max(std::abs(m.x) * (dx / size), std::abs(m.y) * (dy / size));
       p.min_step = 8 * eps * scale / size;
-      // Far from the origin that rounding also limits how closely f can
-      // match the level. A tighter tolerance would reject good corrections.
-      p.tolerance = std::max({std::abs(b * 1e-12 - a * 1e-12),
-                              std::abs(end.value * p.min_step - z * p.min_step),
-                              32 * eps * std::abs(level)});
+      p.tolerance = std::max(std::abs(b * 1e-12 - a * 1e-12),
+                             32 * eps * std::abs(level));
       p.residual = z - level;
       if (std::abs(p.residual) <= p.tolerance) continue;
       p.previous = end.value - level;
@@ -107,8 +104,26 @@ inline std::vector<std::vector<XY>> project(
       for (auto& p : trials) {
         if (p.current < 0) continue;
         double f = samples[p.current].value - segments[p.segment].level;
-        if (std::abs(f) <= p.tolerance) p.result = p.current;
-        if (p.result >= 0 || !(std::abs(f) < std::abs(p.residual))) p.current = -1;
+        if (!std::isfinite(f)) {
+          p.current = p.result = -1;
+          continue;
+        }
+        if (std::abs(f) <= p.tolerance) {
+          p.result = p.current;
+          p.current = -1;
+          continue;
+        }
+        if (!(std::abs(f) < std::abs(p.residual))) {
+          p.current = -1;
+          continue;
+        }
+        // Estimate the remaining step from the two latest residuals. A steep
+        // far probe can exaggerate the local slope. Keep an improved point
+        // at the rounding limit while still trying to reach an exact root.
+        double change = f - p.residual;
+        if (std::isfinite(change) &&
+            std::abs(f / change * (p.t - p.old_t)) <= p.min_step)
+          p.result = p.current;
         p.previous = p.residual;
         p.residual = f;
       }

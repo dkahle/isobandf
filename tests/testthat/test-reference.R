@@ -31,10 +31,19 @@ test_that("a coarse search returns whole components of the isoband result", {
     s <- random_surface(2^sample(4, 1), ties = FALSE)
     lines <- path_edges(isoband_surface(s))
     region <- ring_edges(isoband_surface(s, band = TRUE))
+    # Without gaps, opposite signs at the ends of a window side guarantee
+    # at least one seed there. A subset check alone accepts an empty path.
+    n <- nrow(s$z) - 1
+    corners <- s$z[c(1, n + 1), c(1, n + 1)] >= s$low
+    seeded <- c(corners[, 1] != corners[, 2], corners[1, ] != corners[2, ])
     all(vapply(c("quadtree", "trace"), function(method) {
       path <- align(path_edges(contour_surface(s, method, min_depth = 0)), lines)
       rings <- ring_edges(contour_surface(s, method, band = TRUE, min_depth = 0))
       rings <- edge_counts(align(rings, region), directed = TRUE)
+      if (!anyNA(s$z)) {
+        reached <- c(c(0, n) %in% path[, c(1, 3)], c(0, n) %in% path[, c(2, 4)])
+        if (any(seeded & !reached) || (any(seeded) && !length(rings))) return(FALSE)
+      }
       all(names(edge_counts(path)) %in% names(edge_counts(lines))) &&
         all(ends(path) %in% ends(lines)) &&
         identical(rings, edge_counts(region, directed = TRUE)[names(rings)])

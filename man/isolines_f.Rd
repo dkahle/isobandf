@@ -113,9 +113,11 @@ cells to close gaps that the coarse samples could not reveal.
 \item \code{"trace"} bisects straddling edges of the initial mesh, then walks
 from those seeds to adjacent cells at the final resolution. This can
 save evaluations at the cost of more calls to a vectorized function.
-\item \code{"grid"} evaluates a regular lattice. With \code{refine = 0} it delegates
-directly to \code{\link[isoband:isolines]{isoband::isolines()}} or \code{\link[isoband:isobands]{isoband::isobands()}} when
-\code{decider = "mean"}.
+\item \code{"grid"} evaluates a regular lattice. With \code{refine = 0} and
+\code{decider = "mean"} it normally calls \code{\link[isoband:isolines]{isoband::isolines()}} or
+\code{\link[isoband:isobands]{isoband::isobands()}}. If arithmetic could overflow, rounding could
+change a saddle decision, or a mask could pinch a ring, isobandf
+traces the same samples itself. Path order and IDs may then differ.
 \item \code{"triangles"} uses a regular lattice with alternating diagonals and
 linearly interpolates within each triangle.
 \item \code{"surface_nets"} joins the mean crossing positions of neighboring
@@ -140,9 +142,10 @@ change can be missed. All requested levels share one cache.
 
 If samples equal a level exactly, as on a plateau, rings may touch.
 \code{\link[isoband:iso_to_sfg]{isoband::iso_to_sfg()}} can then stop with an error or return invalid
-polygons. Lower both endpoints of the band slightly to avoid this. With
-\code{"dual"} and \code{"project"}, the edges of a band can also cross on a coarse
-mesh. Increase \code{max_depth} to separate them.
+polygons. Lowering both endpoints slightly can help if the application
+permits it. With \code{"dual"} and \code{"project"}, the edges of a thin band can
+also cross. If valid polygons are essential, try \code{"quadtree"}, increase
+\code{max_depth} and check the resulting polygons.
 }
 \examples{
 f <- function(x, y) x^2 + y^2

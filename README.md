@@ -83,7 +83,7 @@ polygons <- isoband::iso_to_sfg(bands)
 |:---|:---|:---|
 | `"quadtree"` | Subdivide cells that cross a level and follow each crossing into neighboring cells | Start here for a costly function |
 | `"trace"` | Locate seed edges by bisection and follow connected cells | Minimize locations when calls are cheap |
-| `"grid"` | Sample a rectangular grid and call **isoband** with the default controls | Compare against a reference or batch a fast function |
+| `"grid"` | Sample a rectangular grid and join crossings with marching squares | Compare against a reference or batch a fast function |
 | `"triangles"` | Split regular cells along alternating diagonals | Use a piecewise linear surface |
 | `"surface_nets"` | Join the mean crossing positions inside adjacent cells | Explore a simple dual construction |
 | `"dual"` | Fit vertices using estimated normals at edge crossings | Preserve sharp corners |
@@ -221,9 +221,10 @@ where to evaluate a function to drawing the result.
 ### Contours from sampled values
 
 - [**isoband**](https://isoband.r-lib.org/) computes lines and bands
-  from a rectangular grid. **isobandf** uses the same output format and
-  calls **isoband** directly for `method = "grid"` with the default
-  controls.
+  from a rectangular grid. **isobandf** uses the same output format.
+  With the default controls, `method = "grid"` normally calls
+  **isoband** and handles sensitive saddle decisions, overflow and
+  pinched masks itself.
 - [**excursions**](https://cran.r-project.org/web/packages/excursions/refman/excursions.html#topic+tricontourmap)
   provides `tricontourmap()` for values sampled at the vertices of a
   triangular mesh. It returns contour lines and the regions between

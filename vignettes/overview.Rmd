@@ -160,8 +160,8 @@ dim(z)
 ```
 
 With `method = "grid"` and its default settings (`refine = 0` and
-`decider = "mean"`), **isobandf** builds this matrix and calls
-**isoband** directly. With tracking off, both comparisons include all
+`decider = "mean"`), **isobandf** builds this matrix and in this example
+calls **isoband** directly. With tracking off, both comparisons include all
 coordinates, IDs, names and classes.
 
 ```{r}
@@ -171,6 +171,13 @@ grid_band <- isobands_f(f, xlim, ylim, h[1], h[2], method = "grid", n = n)
 identical(grid_curves, isoband::isolines(x, y, z, h))
 identical(grid_band, isoband::isobands(x, y, z, h[1], h[2]))
 ```
+
+There are exceptions to exact agreement. **isobandf** always returns
+an empty band for equal endpoints. It traces the grid itself when
+heights could overflow during interpolation or summation, rounding could
+change how a saddle connects, or a mask could join two rings at a single
+point. It reuses the same samples in these cases. Path order and IDs
+can differ from those returned by **isoband**.
 
 Other methods can place vertices differently while keeping the same
 output structure. If a small loop lies between samples, the search may
