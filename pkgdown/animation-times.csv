@@ -1,0 +1,8 @@
+"method","median_ms","iterations","r","platform"
+"quadtree",0.474739004857838,101,"4.6.1","aarch64-apple-darwin23"
+"trace",0.438330927863717,101,"4.6.1","aarch64-apple-darwin23"
+"grid",0.349647947587073,101,"4.6.1","aarch64-apple-darwin23"
+"triangles",0.833899015560746,101,"4.6.1","aarch64-apple-darwin23"
+"surface_nets",0.555468024685979,101,"4.6.1","aarch64-apple-darwin23"
+"dual",1.08035001903772,101,"4.6.1","aarch64-apple-darwin23"
+"project",1.72163103707135,101,"4.6.1","aarch64-apple-darwin23"

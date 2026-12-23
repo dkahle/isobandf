@@ -1,0 +1,37 @@
+---
+title: "Dual contouring"
+description: "Fit tangent lines to refined crossings and use their intersection to recover corners inside a cell."
+---
+
+`method = "dual"` starts with the quadtree search. Choose **Bend** and **Build paths** to inspect the tangent fit after edge refinement and the extra samples used to estimate normals.
+
+```{r method, include=FALSE}
+method <- "dual"
+```
+
+```{r player-child, child="_player.Rmd"}
+```
+
+## How it works
+
+At a crossing $p_i$, four nearby probes estimate the gradient by finite differences. Its unit direction $n_i$ is perpendicular to the local tangent. For the two crossings of a branch, the method seeks a vertex $v$ minimizing
+
+$$
+\sum_{i=1}^2 [n_i^T(v-p_i)]^2.
+$$
+
+When the tangents have a stable intersection inside the cell, it makes both terms zero. Otherwise the method uses the chord midpoint. That fallback also applies to missing normals and branches in a four-crossing cell. Neighboring vertices connect across their shared edge just as in [surface nets](surface_nets.html).
+
+## A corner or a smooth bend?
+
+```{r detail-child, child="_detail.Rmd"}
+```
+
+## Tuning the method
+
+- The default `refine = 8` bisects crossed edges before estimating the normals. Reduce it to save evaluations and check how the corners change.
+- Increase `max_depth` if several features share one cell. For smooth curves, compare [projection](project.html).
+- Closely spaced band edges can cross, especially with noisy gradients. For thin polygons, check validity and compare [quadtree](quadtree.html).
+
+```{r code-child, child="_code.Rmd"}
+```

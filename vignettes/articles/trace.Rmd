@@ -1,0 +1,33 @@
+---
+title: "Contour following"
+description: "Locate seeds by bisection and follow crossed edges to trace a curve with a narrow strip of samples."
+---
+
+With `method = "trace"`, the first 81 samples are the same as for the quadtree. Watch the search narrow to a few starting edges, then spread along the curves.
+
+```{r method, include=FALSE}
+method <- "trace"
+```
+
+```{r player-child, child="_player.Rmd"}
+```
+
+## How it works
+
+On the coarse mesh, an edge whose endpoints straddle a level supplies a seed. Each bisection cuts the edge in half. A half survives if it still brackets a requested level. Two halves can survive when searching for several levels together.
+
+Once a seed reaches the finest spacing, the search examines its adjacent cells. Crossings lead to new neighbors until the walk closes a loop, reaches a boundary or meets cells already visited. The path inside each cell uses [marching squares](grid.html).
+
+## A loop needs a starting edge
+
+```{r detail-child, child="_detail.Rmd"}
+```
+
+## Tuning the method
+
+- Raise `min_depth` to give an isolated loop more chances to cross a starting edge. If the loop lies wholly inside a coarse cell, it can escape detection.
+- Raise `max_depth` to narrow the strip around a known branch. More steps along a long curve can mean more batches.
+- Compare [trace and quadtree](compare.html?left=trace&right=quadtree) when each call has a high fixed cost. Here the walk saves 353 locations but takes five extra calls.
+
+```{r code-child, child="_code.Rmd"}
+```

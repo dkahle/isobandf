@@ -1,0 +1,37 @@
+---
+title: "Surface nets"
+description: "Join the midpoints of neighboring contour segments to construct a path through cell interiors."
+---
+
+`method = "surface_nets"` samples exactly the same locations as the quadtree here. Choose **Bend** and **Build paths** to see the vertices move from the edges into the cells.
+
+```{r method, include=FALSE}
+method <- "surface_nets"
+```
+
+```{r player-child, child="_player.Rmd"}
+```
+
+## How it works
+
+The [quadtree](quadtree.html) first identifies each pair of edge crossings $p$ and $q$. Surface nets assigns their chord a representative point
+
+$$
+m = (p+q)/2.
+$$
+
+Chords on opposite sides of a shared crossing contribute neighboring points. Joining those points cuts across the edge near the original crossing. A four-crossing square gets a separate midpoint for each branch. Open paths retain the actual crossings at the window or mask boundary.
+
+## Rounding a corner
+
+```{r detail-child, child="_detail.Rmd"}
+```
+
+## Tuning the method
+
+- Increase `max_depth` to shorten the distance between midpoints. This can reduce rounding at a sharp tip.
+- Increase `refine` to locate the endpoints more precisely. Their midpoint still lies on the chord and can fall away from the true curve.
+- Compare [dual contouring](dual.html) if preserving a corner matters more than the cost of estimating normals.
+
+```{r code-child, child="_code.Rmd"}
+```

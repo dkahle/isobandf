@@ -1,0 +1,61 @@
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7.5,
+                      fig.height = 3.7, dpi = 160, out.width = "100%")
+source("details.R", local = TRUE)
+# Run exactly the code shown at the end of the page.
+resolution <- if (method %in% c("grid", "triangles")) "n = 65" else "min_depth = 3, max_depth = 6"
+example_code <- c(
+  "library(isobandf)",
+  "",
+  "peaks <- function(x, y) {",
+  "  exp(-((x - 0.33)^2 / 0.023 + (y - 0.62)^2 / 0.057)) +",
+  "    0.85 * exp(-((x - 0.68)^2 / 0.046 + (y - 0.38)^2 / 0.025))",
+  "}",
+  "",
+  'curves <- isolines_f(peaks, 0:1, 0:1, levels = c(0.3, 0.6, 0.8),',
+  sprintf('                     method = "%s", %s,', method, resolution),
+  '                     track = TRUE)',
+  'samples <- evaluations(curves)'
+)
+```
+
+```{r run-replay, code=example_code, include=FALSE}
+```
+
+<div id="search-fallback">
+
+```{r overview, echo=FALSE, fig.alt="The function with its three contour levels and the locations evaluated to trace them."}
+par(mfrow = c(1, 2), mar = c(.2, .3, 1.7, .3), xaxs = "i", yaxs = "i")
+axis <- seq(0, 1, length.out = 384)
+image(axis, axis, outer(axis, axis, peaks), axes = FALSE, asp = 1, useRaster = TRUE,
+      xlab = "", ylab = "", col = colorRampPalette(
+        c("#102C4A", "#165776", "#128689", "#52B59C", "#C6DF8F", "#FFCF63"))(256))
+title("Function", line = .25, col.main = "#193B5C")
+draw_curves <- function(colour) {
+  for (p in curves) {
+    for (i in split(seq_along(p$id), p$id)) lines(p$x[i], p$y[i], col = colour, lwd = 1.6)
+  }
+}
+draw_curves("white")
+plot(samples$x, samples$y, xlim = 0:1, ylim = 0:1, asp = 1, xlab = "", ylab = "",
+     axes = FALSE, col = "#245777", pch = 16, cex = .34)
+title("Sample locations", line = .25, col.main = "#193B5C")
+draw_curves("#BA4512")
+```
+
+</div>
+
+```{r player, results='asis', echo=FALSE}
+cat(sprintf('<div class="contour-replay" data-method="%s" data-fallback="search-fallback"></div>\n', method))
+```
+
+```{=html}
+<script defer src="../quadtree/search.js"></script>
+<script defer src="../quadtree/replay.js"></script>
+```
+
+Tracing levels 0.3, 0.6 and 0.8 took **`r format(nrow(samples), big.mark = ",")` locations**
+in **`r if (max(samples$batch) == 1L) "one call" else paste(max(samples$batch), "calls")`**.
+The background image uses a separate grid. In the replay, orange dots
+follow the input order within each call. Zoom in to see the path vertices
+as open circles. Playback speed is independent of runtime.

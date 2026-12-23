@@ -28,7 +28,26 @@ navbar:
       href: articles/overview.html
     methods:
       text: Methods
-      href: articles/methods.html
+      menu:
+      - text: Choosing a contour method
+        href: articles/methods.html
+      - text: Compare animations
+        href: articles/compare.html
+      - text: "-------"
+      - text: Marching squares
+        href: articles/grid.html
+      - text: Marching triangles
+        href: articles/triangles.html
+      - text: Quadtree subdivision
+        href: articles/quadtree.html
+      - text: Contour following
+        href: articles/trace.html
+      - text: Surface nets
+        href: articles/surface_nets.html
+      - text: Dual contouring
+        href: articles/dual.html
+      - text: Off-grid projection
+        href: articles/project.html
     singularities:
       text: Singularities
       href: articles/singularities.html
@@ -43,6 +62,16 @@ articles:
   - methods
   - singularities
   - timing
+- title: "Method animations"
+  contents:
+  - articles/compare
+  - articles/grid
+  - articles/triangles
+  - articles/quadtree
+  - articles/trace
+  - articles/surface_nets
+  - articles/dual
+  - articles/project
 
 reference:
 - title: "Lines and filled regions"

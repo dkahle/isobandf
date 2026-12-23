@@ -1,0 +1,87 @@
+---
+title: "Compare contour methods"
+description: "Replay two searches on the same function and inspect how they turn samples into paths."
+---
+
+Choose two methods to trace levels 0.3, 0.6 and 0.8 on the same two peaks.
+Both use a finest cell width of $1/64$. Use **Playback** to compare the
+paths, the number of samples or the time each method took.
+
+```{=html}
+<div class="contour-replay" data-method="compare"></div>
+<script defer src="../quadtree/search.js"></script>
+<script defer src="../quadtree/replay.js"></script>
+```
+
+Orange dots follow the input order within each call. Switch from **Samples**
+to **Function** to see the paths over the heights. Choose **Bend** and
+**Build paths** to see the vertices as open circles.
+
+## How playback works
+
+- **Synchronized** gives both methods the same time for sampling, then
+  shows reconstruction side by side. Small batches get extra time so
+  you can see them.
+- **Equal evaluation rate** advances both counters by the same number of
+  locations per second. Each method starts building its paths as soon as
+  its samples run out. The two reconstructions get equal time.
+- **Relative runtime** scales each complete replay by its median time
+  for `isolines_f()`. A method that took half as long finishes in half the
+  screen time. The animation illustrates the stages within each run.
+  Individual samples and stages were not timed.
+
+## Comparisons to try
+
+- Try **grid and trace** at an [equal evaluation rate](compare.html?left=grid&right=trace&mode=samples)
+  and then switch to [relative runtime](compare.html?left=grid&right=trace&mode=runtime).
+  Trace uses fewer locations. Grid evaluates all its locations in one call.
+- **[Quadtree and trace](compare.html?left=quadtree&right=trace)** reach
+  the same crossings here. Watch how a walk along the curve saves samples
+  but needs more calls.
+- **[Grid and triangles](compare.html?left=grid&right=triangles&zoom=24)**
+  evaluate the same lattice. Look for the extra vertices on the diagonals.
+- **[Quadtree and surface nets](compare.html?left=quadtree&right=surface_nets&zoom=24)**
+  share an evaluation log. One joins edge crossings and the other joins
+  chord midpoints.
+- **[Dual and project](compare.html?left=dual&right=project&zoom=24)**
+  refine the same crossings. Dual fits a vertex to two tangents, while
+  projection adds points between the crossings.
+
+## Compare the work
+
+```{r summary, echo=FALSE}
+library(isobandf)
+peaks <- function(x, y) {
+  exp(-((x - 0.33)^2 / 0.023 + (y - 0.62)^2 / 0.057)) +
+    0.85 * exp(-((x - 0.68)^2 / 0.046 + (y - 0.38)^2 / 0.025))
+}
+methods <- c("grid", "triangles", "quadtree", "trace", "surface_nets", "dual", "project")
+timing <- read.csv("../../pkgdown/animation-times.csv")
+stopifnot(setequal(methods, timing$method), !anyDuplicated(timing$method))
+work <- lapply(methods, function(method) {
+  curves <- isolines_f(peaks, 0:1, 0:1, levels = c(0.3, 0.6, 0.8),
+                       method = method, n = 65, min_depth = 3, max_depth = 6,
+                       track = TRUE)
+  s <- evaluations(curves)
+  data.frame(Method = sprintf("[`%s`](%s.html)", method, method),
+             Locations = nrow(s), Calls = max(s$batch),
+             Segments = sum(vapply(curves, function(p) length(p$id) -
+               length(unique(p$id)), integer(1))),
+             `Median (ms)` = sprintf("%.3f", timing$median_ms[timing$method == method]),
+             check.names = FALSE)
+})
+knitr::kable(do.call(rbind, work), align = "lrrrr", format.args = list(big.mark = ","))
+```
+
+The counts come from `evaluations()`. The player and table share the same
+benchmark. For each method, `bench::mark()` timed
+`r timing$iterations[1]` calls to `isolines_f()` with `track = FALSE`
+after a warm-up, using R `r timing$r[1]` on `r timing$platform[1]`.
+The medians include sampling and reconstruction and exclude plotting.
+The relative speeds can change with the function, resolution and machine.
+See [Timing and accuracy](timing.html) for other examples.
+
+A segment joins two consecutive vertices on one path. More segments
+can resolve a bend more closely, but cannot recover a loop the sampler
+never found. See [Choosing a contour method](methods.html) for advice
+on the search depth and reconstruction controls.

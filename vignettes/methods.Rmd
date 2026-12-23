@@ -36,15 +36,22 @@ and **reconstruction** (how to turn the samples into a path). Both
 `isolines_f()` and `isobands_f()` use these choices. In a single call,
 adjacent bands share the same crossings and refinements.
 
-| Method | Discovery | Reconstruction |
-|:--|:--|:--|
-| [`grid`](#grid) | All lattice points | Marching squares |
-| [`triangles`](#triangles) | All lattice points | Marching triangles |
-| [`quadtree`](#quadtree) | Cell subdivision, then a cell walk | Marching squares |
-| [`trace`](#trace) | Edge bisection, then a cell walk | Marching squares |
-| [`surface_nets`](#surface-nets) | Quadtree | Mean crossing position per branch |
-| [`dual`](#dual) | Quadtree | Tangent fit per branch |
-| [`project`](#project) | Quadtree | Marching squares, then off-grid projection |
+```{r links, include=FALSE}
+article_base <- if (nzchar(Sys.getenv("IN_PKGDOWN"))) "" else "https://www.kahle.io/isobandf/articles/"
+```
+
+[Compare two animations side by side](`r article_base`compare.html) or
+choose a replay below to see one method in detail.
+
+| Method | Discovery | Reconstruction | Replay |
+|:--|:--|:--|:--|
+| [`grid`](#grid) | All lattice points | Marching squares | [Watch](`r article_base`grid.html) |
+| [`triangles`](#triangles) | All lattice points | Marching triangles | [Watch](`r article_base`triangles.html) |
+| [`quadtree`](#quadtree) | Cell subdivision, then a cell walk | Marching squares | [Watch](`r article_base`quadtree.html) |
+| [`trace`](#trace) | Edge bisection, then a cell walk | Marching squares | [Watch](`r article_base`trace.html) |
+| [`surface_nets`](#surface-nets) | Quadtree | Mean crossing position per branch | [Watch](`r article_base`surface_nets.html) |
+| [`dual`](#dual) | Quadtree | Tangent fit per branch | [Watch](`r article_base`dual.html) |
+| [`project`](#project) | Quadtree | Marching squares, then off-grid projection | [Watch](`r article_base`project.html) |
 
 ## How the methods work
 

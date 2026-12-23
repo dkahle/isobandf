@@ -1,0 +1,5 @@
+```{r closeup, echo=FALSE, fig.alt=method_detail_alt(method)}
+method_detail(method)
+```
+
+`r method_detail_text(method)`

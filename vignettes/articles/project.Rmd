@@ -1,0 +1,37 @@
+---
+title: "Off-grid projection"
+description: "Correct chord midpoints along a normal to capture smooth curvature between the original edge crossings."
+---
+
+`method = "project"` keeps the original edge crossings and adds points between them. Choose **Bend** and **Build paths** to see one segment become two, then four.
+
+```{r method, include=FALSE}
+method <- "project"
+```
+
+```{r player-child, child="_player.Rmd"}
+```
+
+## How it works
+
+For a chord from $p$ to $q$, the search starts at $m=(p+q)/2$ and looks along a perpendicular unit vector $n$ for a solution of
+
+$$
+f(m + tn) = h.
+$$
+
+The two outer probes stay inside the cell and within a quarter of the chord length of $m$. Their heights must bracket $h$ strictly, and the three heights must be strictly ordered. Up to six secant steps estimate the root. A reliable correction splits the chord at the new point. Unreliable corrections and four-crossing cells keep their original chords.
+
+## How far can a correction reach?
+
+```{r detail-child, child="_detail.Rmd"}
+```
+
+## Tuning the method
+
+- `project_depth = 0` keeps the initial chords. Each successful round can double the segment count. The default is two rounds.
+- The default `refine = 8` improves edge crossings first. If the curve is already well sampled, try fewer rounds of each and check the difference.
+- Projection cannot find a missed loop. Increase `min_depth` for discovery. For closely spaced bands, verify that the corrected edges do not cross.
+
+```{r code-child, child="_code.Rmd"}
+```

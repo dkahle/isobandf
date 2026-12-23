@@ -11,35 +11,15 @@ with [isoband](https://isoband.r-lib.org/).
 </div>
 
 ```{=html}
-<figure id="quadtree" hidden aria-label="Quadtree search animation">
-  <div class="search-plots">
-    <div>
-      <div class="search-title">Function <span class="field-key">0 <i></i> 1</span></div>
-      <div class="search-field">
-        <img src="quadtree/field.png" width="768" height="768" alt="A taller peak at the upper left and a lower peak at the lower right.">
-        <canvas width="960" height="960" aria-hidden="true"></canvas>
-      </div>
-    </div>
-    <div>
-      <div class="search-title">Quadtree <span id="sample-count"></span></div>
-      <canvas width="960" height="960" role="img" aria-label="Samples start on a regular grid and cluster along the contours."></canvas>
-    </div>
-  </div>
-  <div class="search-controls">
-    <button type="button" class="btn btn-sm btn-primary"></button>
-    <input type="range" min="0" step="1" value="0" aria-label="Quadtree search progress">
-    <span id="search-stage"></span>
-  </div>
-  <figcaption>
-    The quadtree starts with a coarse grid and subdivides cells that cross
-    levels 0.3, 0.6 or 0.8. Orange dots replay the sample order within each
-    call. Watch the gap in the white contour above the taller peak close
-    as the search follows the curve.
-  </figcaption>
-</figure>
+<div class="contour-replay" data-method="quadtree" data-fallback="search-fallback"></div>
 <script defer src="quadtree/search.js"></script>
 <script defer src="quadtree/replay.js"></script>
 ```
+
+Orange dots follow the order of the samples in each call. Watch the gap
+above the taller peak close as the quadtree follows the curve.
+[Compare two methods side by side](articles/compare.html) or
+[explore quadtree subdivision](articles/quadtree.html).
 
 <details>
 <summary>Reproduce the quadtree search in R</summary>

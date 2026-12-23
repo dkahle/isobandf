@@ -1,0 +1,33 @@
+---
+title: "Quadtree subdivision"
+description: "Start on a coarse lattice, split selected squares and follow the remaining crossings into adjacent cells."
+---
+
+The default `method = "quadtree"` starts with 81 points. Watch the space between the loops stay sparse while the sampler concentrates around all three levels.
+
+```{r method, include=FALSE}
+method <- "quadtree"
+```
+
+```{r player-child, child="_player.Rmd"}
+```
+
+## How it works
+
+At depth $d$, each axis has $2^d$ intervals. A cell whose corners straddle any requested level is split into four children. A change between finite and missing corners also triggers subdivision. Children share their parents’ samples and the new points on each common edge.
+
+At the finest depth, the search follows crossings into neighboring cells. Here that walk adds just eight samples and closes the gap above the taller peak. [Marching squares](grid.html) connects the edge crossings.
+
+## Finding a hidden disk
+
+```{r detail-child, child="_detail.Rmd"}
+```
+
+## Tuning the method
+
+- Raise `min_depth` if small components disappear between initial samples. Raising `max_depth` alone cannot help a cell that was never split.
+- Raise `max_depth` for finer segments on discovered curves. Add `refine` if locating crossings on those edges matters.
+- If you know a bound $L$ on the rate of change, set `lipschitz = L`. Every point is within half a cell diagonal of a corner. The search keeps a cell when that distance times $L$ could account for the gap to a requested level.
+
+```{r code-child, child="_code.Rmd"}
+```

@@ -1,0 +1,19 @@
+## Reproduce the search
+
+```{r reproduce, code=example_code, eval=FALSE}
+```
+
+```{r totals}
+table(samples$stage)
+```
+
+```{r pair, include=FALSE}
+other <- switch(method, grid = "triangles", triangles = "grid", quadtree = "trace",
+                trace = "quadtree", surface_nets = "quadtree", dual = "project",
+                project = "dual")
+pair <- paste0("compare.html?left=", method, "&right=", other)
+if (!method %in% c("trace", "quadtree")) pair <- paste0(pair, "&zoom=24")
+```
+
+[Compare with `r other`](`r pair`) · [Choosing a method](methods.html) ·
+[Timing and accuracy](timing.html)

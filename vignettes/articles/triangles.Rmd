@@ -1,0 +1,33 @@
+---
+title: "Marching triangles"
+description: "See how alternating diagonals define a piecewise linear surface and add vertices to its contours."
+---
+
+With `method = "triangles"`, the samples fill the grid in rows. Select **Bend** and jump to **Build paths** to see where the contour crosses a diagonal between samples.
+
+```{r method, include=FALSE}
+method <- "triangles"
+```
+
+```{r player-child, child="_player.Rmd"}
+```
+
+## How it works
+
+Each square is divided into two triangles. The bottom-left square uses the diagonal rising to the right. Adjacent squares flip the diagonal. At the default `refine = 0`, each triangle carries the unique plane through its three sampled heights.
+
+With the high side defined by $f \ge h$, a triangle has zero or two crossed edges. A straight segment connects the pair. Crossings on the diagonal add vertices without another function call. Four-way decisions disappear, but the choice of diagonal can change connectivity.
+
+## Which way does the crease run?
+
+```{r detail-child, child="_detail.Rmd"}
+```
+
+## Tuning the method
+
+- Set `n` to resolve bends. For a quick sensitivity check, reflect one axis and compare the result after reflecting back.
+- Keep `refine = 0` for contours of the piecewise linear surface. Increasing it uses the original function to locate edge crossings more precisely.
+- `decider` has no effect here. Compare [marching squares](grid.html) if you want a data-dependent saddle decision.
+
+```{r code-child, child="_code.Rmd"}
+```

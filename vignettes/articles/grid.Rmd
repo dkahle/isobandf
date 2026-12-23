@@ -1,0 +1,37 @@
+---
+title: "Marching squares"
+description: "Trace a rectangular lattice in a single batch and see how four crossings can lead to two different connections."
+---
+
+With `method = "grid"`, one call supplies all 65 × 65 heights. Watch the columns fill from bottom to top. Choose **Bend** to see how straight segments join neighboring edges.
+
+```{r method, include=FALSE}
+method <- "grid"
+```
+
+```{r player-child, child="_player.Rmd"}
+```
+
+## How it works
+
+On an edge from $p$ to $q$ with heights $a$ and $b$ on opposite sides of $h$, the linear crossing is
+
+$$
+p + \frac{h-a}{b-a}(q-p).
+$$
+
+A square with two crossings contributes one straight segment. With four crossings, the segments can isolate the high corners or connect their regions across the square. By default they connect if the mean of the four heights is at least $h$. The asymptotic rule uses the saddle height of the bilinear surface through the four corners. Both connect the high corners at equality.
+
+## One square, two pairings
+
+```{r detail-child, child="_detail.Rmd"}
+```
+
+## Tuning the method
+
+- Set `n = c(nx, ny)` to control the two spacings independently. Doubling both nearly quadruples the number of locations.
+- Use `decider = "asymptotic"` to follow the bilinear surface through a saddle. Compare [marching triangles](triangles.html) for a fixed diagonal.
+- Increase `refine` to bisect crossed edges before interpolation. This adds calls and leaves discovery on the original grid.
+
+```{r code-child, child="_code.Rmd"}
+```
