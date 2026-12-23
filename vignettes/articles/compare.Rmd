@@ -19,12 +19,12 @@ to **Function** to see the paths over the heights. Choose **Bend** and
 
 ## How playback works
 
+- **Equal evaluation rate** is the default. Both counters advance by the
+  same number of locations per second. Each method starts building its
+  paths as soon as its samples run out. The two reconstructions get equal time.
 - **Synchronized** gives both methods the same time for sampling, then
   shows reconstruction side by side. Small batches get extra time so
   you can see them.
-- **Equal evaluation rate** advances both counters by the same number of
-  locations per second. Each method starts building its paths as soon as
-  its samples run out. The two reconstructions get equal time.
 - **Relative runtime** scales each complete replay by its median time
   for `isolines_f()`. A method that took half as long finishes in half the
   screen time. The animation illustrates the stages within each run.

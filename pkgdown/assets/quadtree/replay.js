@@ -47,8 +47,8 @@
     '<button class="finish" type="button">Result</button></div>' +
     '<div class="search-tools">' +
     (compare ? '<label>Playback <select class="mode" aria-describedby="clock-note">' +
-      '<option value="sync">Synchronized</option>' +
       '<option value="samples">Equal evaluation rate</option>' +
+      '<option value="sync">Synchronized</option>' +
       '<option value="runtime">Relative runtime</option></select></label>' : '') +
     '<label>Zoom <select class="zoom">' +
     '<option value="1">Full field</option><option value="8">Loop · 8×</option>' +
@@ -63,8 +63,9 @@
   }
   const playButton = find(".play"), slider = find("input"), scale = find(".zoom");
   const mode = find(".mode");
-  if (compare && ["samples", "runtime"].includes(params.get("mode"))) {
-    mode.value = params.get("mode");
+  if (compare) {
+    const requested = params.get("mode");
+    mode.value = ["sync", "runtime"].includes(requested) ? requested : "samples";
   }
   scale.value = zoom;
 
