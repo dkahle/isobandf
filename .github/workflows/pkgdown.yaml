@@ -26,10 +26,24 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           needs: website
-          extra-packages: any::pkgdown, local::.
+          extra-packages: any::pkgdown, any::covr, local::.
       - name: Build the package site
         shell: Rscript {0}
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
+      - name: Add the test coverage report
+        shell: Rscript {0}
+        run: |
+          coverage <- covr::package_coverage()
+          print(coverage)
+          covr::report(coverage, "docs/coverage/index.html", browse = FALSE)
+
+          # shields.io draws the README badge from this file.
+          percent <- floor(covr::percent_coverage(coverage))
+          badge <- list(
+            schemaVersion = 1, label = "coverage", message = paste0(percent, "%"),
+            color = if (percent >= 90) "brightgreen" else if (percent >= 75) "yellow" else "red"
+          )
+          jsonlite::write_json(badge, "docs/coverage/badge.json", auto_unbox = TRUE)
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs

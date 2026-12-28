@@ -6,6 +6,8 @@
 <!-- badges: start -->
 
 [![R-CMD-check](https://github.com/dkahle/isobandf/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/dkahle/isobandf/actions/workflows/R-CMD-check.yaml)
+[![Test
+coverage](https://img.shields.io/endpoint?url=https://www.kahle.io/isobandf/coverage/badge.json)](https://www.kahle.io/isobandf/coverage/)
 [![Lifecycle:
 experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 [![pkgdown](https://github.com/dkahle/isobandf/actions/workflows/pkgdown.yaml/badge.svg?branch=main)](https://github.com/dkahle/isobandf/actions/workflows/pkgdown.yaml)
