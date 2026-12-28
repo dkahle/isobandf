@@ -266,4 +266,6 @@ where to evaluate a function to drawing the result.
 ## Acknowledgments
 
 This work was supported in part by a grant of access to OpenAI models
-through the ChatGPT for Academic Researchers program.
+through the ChatGPT for Academic Researchers program. We worked with
+GPT-6.3 Astra (OpenAI) and Claude Opus 5.6 (Anthropic) to develop and
+test the package.
